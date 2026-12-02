@@ -1,0 +1,58 @@
+project: FL-IDS
+seeds: [42, 123, 2026]
+
+datasets:
+  d1_ciciot2023:
+    name: CICIoT2023
+    year: 2023
+    raw_glob: "data/raw/d1_ciciot2023/*.csv"
+  d2_diad2024:
+    name: CIC IoT-DIAD 2024
+    year: 2024
+    raw_glob: "data/raw/d2_diad2024/*.csv"
+  d3_datasense2025:
+    name: DataSense / CIC-IIoT-2025
+    year: 2025
+    raw_glob: "data/raw/d3_datasense2025/*.csv"
+
+preprocess:
+  cap_per_dataset: 300000
+  split: [0.70, 0.10, 0.20]
+  stratify: true
+  label_map:
+    benign: 0
+    dos_ddos: 1
+    recon: 1
+    brute_force: 1
+    spoofing_mitm: 1
+    malware_botnet: 1
+    web_other: 1
+
+features:
+  drop_identifiers: true
+  correlation_threshold: 0.95
+
+federated:
+  rounds: 30
+  local_epochs: [1, 3]
+  algorithms: [fedavg, fedprox]
+  fedprox_mu: [0.01, 0.1]
+  clients_per_round: 3
+  batch_size: 256
+  learning_rate: 0.001
+
+models:
+  mlp_hidden: [128, 64]
+  mlp_dropout: 0.2
+  use_batchnorm: false
+
+metrics:
+  primary: macro_f1
+  co_primary: fpr
+  extra: [accuracy, precision, recall, f1, fnr, auroc]
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  checkpoints: results/checkpoints
+  results: results
