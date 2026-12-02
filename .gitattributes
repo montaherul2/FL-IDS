@@ -1,0 +1,6 @@
+# Git LFS — only the files over 50 MB in datasets/ (see datasets/README.md).
+# Everything else is a plain git object. Total LFS here is ~352 MB,
+# inside GitHub's 1 GB free quota.
+datasets/datasense-2025/raw/processed/attack_data/attack_samples_1sec.csv.tar.xz filter=lfs diff=lfs merge=lfs -text
+datasets/datasense-2025/processed/train.parquet filter=lfs diff=lfs merge=lfs -text
+datasets/datasense-2025/processed/test.parquet filter=lfs diff=lfs merge=lfs -text
