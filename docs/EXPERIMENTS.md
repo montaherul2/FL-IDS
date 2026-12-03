@@ -116,8 +116,15 @@ python scripts/kaggle_run.py --quick         # 1 seed / short run
 ```
 
 `notebooks/FL_IDS_Kaggle.ipynb` is a minimal Run All notebook that obtains the
-repo (clone or uploaded Kaggle input) and calls this script. On Kaggle the
-outputs are `/kaggle/working/paper`, `/kaggle/working/flids-results`, and
-`/kaggle/working/flids_paper_outputs.zip` (large checkpoints/prepared arrays are
-excluded from the zip). Enable **Internet** in the notebook sidebar for clone +
-LFS and use a GPU accelerator for speed.
+repo (clone or uploaded Kaggle input) and calls this script. It defaults to the
+pushed branch `paper/automated-benchmark`; if the repo is not pushed, attach the
+repo folder as a Kaggle **input dataset** and it is copied automatically. On
+Kaggle the outputs are `/kaggle/working/paper`,
+`/kaggle/working/flids-results`, and `/kaggle/working/flids_paper_outputs.zip`
+(large checkpoints/prepared arrays are excluded from the zip). Enable
+**Internet** in the notebook sidebar for clone + LFS and use a GPU accelerator
+for speed.
+
+**Do not use Google Drive on Kaggle.** Kaggle kernels cannot mount Google Drive
+(`from google.colab import drive` raises `NotImplementedError`). The data comes
+from the cloned repo / Git LFS or from a Kaggle input dataset, never Drive.
