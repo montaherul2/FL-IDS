@@ -211,7 +211,11 @@ def run_federated(
     patience = 5
     tolerance = 1e-4
     scores = [float(item["macro_f1"]) for item in history if item.get("macro_f1") is not None]
-    for end in range(patience, len(scores) + 1):
+    # The first patience-sized window has no earlier scores to compare
+    # against, so the check starts at the next window. Starting at
+    # `patience` would call max() on the empty slice scores[:0] and
+    # crash with "max() iterable argument is empty".
+    for end in range(patience + 1, len(scores) + 1):
         earlier_best = max(scores[:end - patience])
         recent_best = max(scores[end - patience:end])
         if recent_best - earlier_best < tolerance:

@@ -78,6 +78,35 @@ def test_small_federated_round_and_checkpoint_resume(tmp_path):
     ))
 
 
+def test_federated_convergence_check_survives_first_window():
+    """Regression test: the post-round convergence check must not crash.
+
+    With patience=5 the check compares each patience-sized window of val
+    macro-F1 against the best score before it. The first window has no
+    earlier scores, so the loop must start at the second window; starting
+    at patience called max() on the empty slice scores[:0] and crashed
+    with "max() iterable argument is empty" after a 20-round Kaggle pilot
+    run (val macro-F1 0.6493 -> best 0.6793 at round 12) had finished all
+    its rounds. Six rounds is the smallest run that reaches the check.
+    """
+    config = load_config("configs/smoke.yaml")
+    config["environment"]["device"] = "cpu"
+    config["federated"]["rounds"] = 6
+    config["federated"]["local_epochs"] = 1
+    X = np.random.default_rng(8).normal(size=(32, 4)).astype(np.float32)
+    y = np.tile([0, 1], 16)
+    clients = [(X[:16], y[:16]), (X[16:], y[16:])]
+    model = build_model(4, [8, 4], 0.1)
+    _, history, comm = run_federated(
+        model, clients, X, y, config, torch.device("cpu"),
+        "fedavg", 8, None, resume=False,
+    )
+    assert len(history) == 6
+    assert comm["rounds_to_convergence"] is None or isinstance(
+        comm["rounds_to_convergence"], int
+    )
+
+
 def test_runtime_device_validation_and_mlp_optimizer():
     device, summary = validate_device("auto")
     validation = validate_training_device(device)
