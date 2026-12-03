@@ -2,7 +2,23 @@ datasets:
   ciciot2023:
     description: CIC IoT Dataset 2023
     source: https://www.unb.ca/cic/datasets/iotdataset-2023.html
-    label_candidates: [Label, label, Attack_label, class]
+    # Processed splits in this repo: datasets/ciciot2023/processed/*.parquet
+    # (train 210,000 / val 30,000 / test 60,000; 46 native features +
+    # harmonized 7-class `label` + `label_orig`; seed 42; cap 300,000).
+    # `label` is listed first: it is the harmonized label in the processed
+    # splits. The raw mirror's `Label` column (34 attack names) is the
+    # fallback and maps through the tokens below. The raw mirror parquet
+    # (~1.63 GB) is a pointer only; see
+    # datasets/ciciot2023/raw/download-mirror.sh. Cite the Hugging Face
+    # mirror singhsachin82736/CIC-IoT-2023-neto-full (46,686,579 rows,
+    # verified) as a mirror, never as the official release.
+    # Direct download (verified 3 Dec 2026, HTTP 200): the Hugging Face
+    # mirror IS directly downloadable, unlike the CIC pages. The other two
+    # files live in the same folder:
+    #   .../random_3way/test-00000-of-00001.parquet (162,741,382 B)
+    #   .../random_3way/validation-00000-of-00001.parquet (162,773,722 B)
+    download_url: https://huggingface.co/datasets/singhsachin82736/CIC-IoT-2023-neto-full/resolve/main/random_3way/train-00000-of-00001.parquet
+    label_candidates: [label, Label, Attack_label, class]
     label_from_parent_directory: true
     numeric_label_map: {"0": 0, "1": 1}
     benign_values: [benign, benign traffic, normal, normal traffic, benign_final, "0"]
@@ -10,6 +26,7 @@ datasets:
       - ddos
       - dos
       - recon
+      - web
       - web-based
       - brute force
       - bruteforce
@@ -50,10 +67,105 @@ datasets:
       - uploading_attack
       - vulnerabilityscan
       - xss
+      - dos_ddos
+      - brute_force
+      - spoofing_mitm
+      - malware_botnet
+      - web_other
+      - "1"
+  iot_diad2024:
+    description: CIC IoT-DIAD 2024
+    source: https://www.unb.ca/cic/datasets/iot-diad-2024.html
+    # Processed splits in this repo: datasets/diad-2024/processed/*.parquet
+    # (train 210,000 / val 30,000 / test 60,000; 76 native features +
+    # harmonized 7-class `label` + `label_orig`; seed 42; cap 300,000).
+    # Flow is verified complete: 127/132 CSVs staged (27,809,999 rows); the
+    # 5 missing files are broken DoS-TCP_Flood server copies (base + parts
+    # 1/2/3/10, ~400-560 byte stubs, no header) and must never be
+    # re-downloaded. Raw files (~16.7 GB) are pointers only; see
+    # datasets/diad-2024/raw/download-diad.sh.
+    # WARNING: the raw CSVs' `Label` column is literally `NeedManualLabel`
+    # in every row of all 127 files. Labels come from FILENAMES, never from
+    # that column — so `Label` is deliberately NOT in label_candidates
+    # below: it must never be picked as a label. The processed splits
+    # already carry the filename-derived harmonized `label`; always use it.
+    # Train is heavily imbalanced (dos_ddos 95.7%, benign 1.4%): report
+    # macro-F1 with class weights, never accuracy alone.
+    # No direct download: the CIC browse page requires registration and
+    # returns 403 on fresh sessions / direct requests. Manual route:
+    # download in your own Chrome from the browse page, upload to the
+    # Google Drive folder 'hi', stage from Drive (header + row count
+    # verified). GitHub fallback: the processed splits in this repo.
+    label_candidates: [label, attack, class]
+    numeric_label_map: {"0": 0, "1": 1}
+    benign_values: [benign, benign traffic, normal, "0"]
+    attack_values:
+      - attack
+      - ddos
+      - dos
+      - scan
+      - reconnaissance
+      - mitm
+      - spoofing
+      - web
+      - dos_ddos
+      - recon
+      - brute_force
+      - spoofing_mitm
+      - malware_botnet
+      - web_other
+      - "1"
+  datasense-2025:
+    description: DataSense / CIC-IIoT-2025
+    source: https://cicresearch.ca/IOTDataset/Datasense/browse.php
+    # Processed splits in this repo: datasets/datasense-2025/processed/*.parquet
+    # (train 159,033 / val 22,719 / test 45,439; 84 native features +
+    # harmonized 7-class `label` + `label_orig`; seed 42).
+    # Splits use the 1sec window ONLY. The 10 windows (1sec-10sec) are the
+    # SAME traffic at different aggregation lengths: never sum windows and
+    # never split across windows. Raw archives (20/20 SHA-256 verified) are
+    # in datasets/datasense-2025/raw/processed/.
+    # NOTE: the canonical-feature mapping in src/flids/data.py has no
+    # DataSense columns yet (its features are 1sec window aggregates, not
+    # per-flow measurements), so this dataset can be audited/profiled but
+    # not yet trained through the canonical path. Mapping its aggregates
+    # needs documented semantic review first; see docs/DATASET_AUDIT.md.
+    # Raw label columns are label1/label2/label3/label4/label_full — the
+    # raw CSVs have NO `Label` column at all. For raw files, `label2`
+    # carries the 7 categories (benign + ddos/dos/mitm/web/recon/malware/
+    # bruteforce); `label_full` has 936 distinct values and is only a
+    # fallback (most values would fail as unknown — honestly).
+    # No direct download: same CIC registration/403 limitation as DIAD.
+    # Manual route is Chrome -> Drive folder 'hi' -> staging; GitHub
+    # fallback is the processed splits in this repo.
+    label_candidates: [label, label2, label_full, attack, class]
+    numeric_label_map: {"0": 0, "1": 1}
+    benign_values: [benign, benign traffic, normal, "0"]
+    attack_values:
+      - attack
+      - ddos
+      - dos
+      - scan
+      - reconnaissance
+      - mitm
+      - spoofing
+      - web
+      - malware
+      - bruteforce
+      - dos_ddos
+      - recon
+      - brute_force
+      - spoofing_mitm
+      - malware_botnet
+      - web_other
       - "1"
   edge_iiotset:
-    description: Edge-IIoTset
+    description: Edge-IIoTset (backup / unseen-domain test ONLY, not a trio member)
     source: https://ieee-dataport.org/documents/edge-iiotset-new-comprehensive-realistic-cyber-security-dataset-iot-and-iiot-applications
+    # 2022, so it breaks the 2023-2026 recency rule for the trio, and
+    # Bilal et al. 2026 already used it in federated learning with
+    # CICIoT2023. Use only as a 4th/backup dataset or as an unseen-domain
+    # test set, never as a trio member or a DIAD replacement.
     label_candidates: [Attack_label, Attack_type, label, class]
     numeric_label_map: {"0": 0, "1": 1}
     benign_values: [benign, normal, normal traffic, "0"]
@@ -73,10 +185,3 @@ datasets:
       - port_scanning
       - attack
       - "1"
-  iot_diad2024:
-    description: CIC IoT-DIAD 2024
-    source: https://www.unb.ca/cic/datasets/iot-diad-2024.html
-    label_candidates: [label, Label, attack, class]
-    numeric_label_map: {"0": 0, "1": 1}
-    benign_values: [benign, benign traffic, normal, "0"]
-    attack_values: [attack, ddos, dos, scan, reconnaissance, mitm, spoofing, "1"]

@@ -88,6 +88,75 @@ def test_preprocessor_rejects_unknown_labels(tmp_path):
         prepare_dataset("synthetic_iot", source, config, tmp_path / "out", 7, ["Label"])
 
 
+def test_research_config_enables_full_trio():
+    """One person runs all three trio datasets in one run.
+
+    The default research config must enable the full trio with one
+    client per dataset (dataset_based partition), Edge only as an
+    opt-in extra, and the data-source priority website-first with the
+    GitHub splits as fallback.
+    """
+    config = load_config("configs/research.yaml")
+    assert config["datasets"]["enabled"] == [
+        "ciciot2023", "iot_diad2024", "datasense-2025",
+    ]
+    assert "edge_iiotset" not in config["datasets"]["enabled"]
+    assert config["datasets"]["source_priority"] == ["website", "github_splits"]
+    assert config["clients"]["num_clients"] == 3
+    assert "dataset_based" in config["clients"]["partition_methods"]
+
+
+def test_harmonized_trio_labels_map_without_unknowns():
+    """The repo's processed splits carry the harmonized 7-class `label`.
+
+    Regression test for the DIAD label bug: the raw DIAD CSVs' `Label`
+    column is literally `NeedManualLabel` in every row, so a loader that
+    reads `Label` first drops every DIAD row as unknown. With the fixed
+    specs (`label` first, all seven harmonized values in attack_values),
+    every harmonized label maps cleanly for all three trio datasets.
+    DIAD must never list `Label` as a candidate at all, and DataSense
+    raw files fall back to `label2` (its raw CSVs have no `Label`).
+    """
+    config = load_config("configs/research.yaml")
+    assert "Label" not in config["datasets"]["entries"]["iot_diad2024"]["label_columns"]
+    assert "label2" in config["datasets"]["entries"]["datasense-2025"]["label_columns"]
+    harmonized = ["benign", "dos_ddos", "recon", "brute_force",
+                  "spoofing_mitm", "malware_botnet", "web_other"]
+    for name in ("ciciot2023", "iot_diad2024", "datasense-2025"):
+        entry = config["datasets"]["entries"][name]
+        assert entry["label_columns"][0] == "label"
+        mapped, report = map_binary_labels(
+            pd.Series(harmonized), name,
+            entry["numeric_label_map"], entry["label_rules"],
+        )
+        assert mapped.tolist() == [0, 1, 1, 1, 1, 1, 1]
+        assert report["unknown_label_counts"] == {}
+
+
+def test_frozen_repo_splits_are_used_verbatim(tmp_path):
+    """A directory holding train/validation/test files must not be re-split.
+
+    The repo ships frozen 70/10/20 splits; re-splitting them would mix
+    held-out test rows back into training. Sizes here are deliberately
+    uneven (60/20/20) so a re-split would be visible.
+    """
+    config = load_config("configs/smoke.yaml")
+    config["data"]["group_split"] = False
+    for split, rows in (("train", 60), ("validation", 20), ("test", 20)):
+        frame = _sample_frame(rows)
+        frame.to_csv(tmp_path / f"{split}.csv", index=False)
+    prepared = prepare_dataset(
+        "synthetic_iot", tmp_path, config, tmp_path / "out", 42, ["Label"],
+    )
+    assert len(prepared.y_train) == 60
+    assert len(prepared.y_validation) == 20
+    assert len(prepared.y_test) == 20
+    assert prepared.report["split_method"] == "frozen-repo-split"
+    assert prepared.report["frozen_split_files"] == {
+        "train": "train.csv", "validation": "validation.csv", "test": "test.csv",
+    }
+
+
 def test_dataset_profile_reports_file_counts_and_duplicates(tmp_path):
     frame = _sample_frame(40)
     frame = pd.concat([frame, frame.iloc[[0]]], ignore_index=True)

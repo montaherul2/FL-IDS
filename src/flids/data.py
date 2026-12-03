@@ -25,10 +25,20 @@ DATASET_SOURCES = {
     "ciciot2023": "https://www.unb.ca/cic/datasets/iotdataset-2023.html",
     "edge_iiotset": "https://doi.org/10.1109/ACCESS.2022.3165809",
     "iot_diad2024": "https://www.unb.ca/cic/datasets/iot-diad-2024.html",
+    "datasense-2025": "https://cicresearch.ca/IOTDataset/Datasense/browse.php",
 }
 
 # Mappings are deliberately limited to exact names or widely used aliases with
 # matching definitions. Similar-looking counters are not treated as equivalent.
+# The CICFlowMeter long names below are the same measurements as the short
+# names: they come from the CIC IoT-DIAD 2024 flow files, whose columns use
+# the CICFlowMeter wording (for example "FIN Flag Count" is the same counter
+# as "fin_count"). Directional variants (Fwd/Bwd PSH/URG flags, Fwd/Bwd
+# header length, Fwd/Bwd packets/s) are deliberately NOT mapped onto the
+# totals: a directional count is not the same measurement as the flow total.
+# DataSense window aggregates (network_* / log_data-*) have no entries here:
+# a 1sec window aggregate is not the same measurement as a per-flow value,
+# so mapping them would be a false equivalence.
 CANONICAL_ALIASES: dict[str, tuple[str, ...]] = {
     "flow_duration": ("flow_duration", "flow duration"),
     "header_length": ("header_length", "header length"),
@@ -44,11 +54,14 @@ CANONICAL_ALIASES: dict[str, tuple[str, ...]] = {
     "ack_flag_number": ("ack_flag_number",),
     "ece_flag_number": ("ece_flag_number",),
     "cwr_flag_number": ("cwr_flag_number",),
-    "ack_count": ("ack_count",),
-    "syn_count": ("syn_count",),
-    "fin_count": ("fin_count",),
-    "rst_count": ("rst_count",),
-    "urg_count": ("urg_count",),
+    "ack_count": ("ack_count", "ack flag count"),
+    "syn_count": ("syn_count", "syn flag count"),
+    "fin_count": ("fin_count", "fin flag count"),
+    "rst_count": ("rst_count", "rst flag count"),
+    "urg_count": ("urg_count", "urg flag count"),
+    "psh_count": ("psh flag count",),
+    "cwr_count": ("cwr flag count",),
+    "ece_count": ("ece flag count",),
     "tot_sum": ("tot_sum",),
     "min": ("min",),
     "max": ("max",),
@@ -59,26 +72,78 @@ CANONICAL_ALIASES: dict[str, tuple[str, ...]] = {
     "number": ("number",),
     "magnitude": ("magnitude", "magnitue"),
     "flow_duration_us": ("flow duration us", "flow_duration_us"),
-    "total_fwd_packets": ("total forward packets", "tot fwd pkts", "total_fwd_packets"),
+    "total_fwd_packets": (
+        "total forward packets", "tot fwd pkts", "total_fwd_packets",
+        "total fwd packet",
+    ),
     "total_bwd_packets": ("total backward packets", "tot bwd pkts", "total_bwd_packets"),
     "total_fwd_bytes": (
         "total length of fwd packets",
         "total length fwd packets",
         "total_fwd_bytes",
+        "total length of fwd packet",
     ),
     "total_bwd_bytes": (
         "total length of bwd packets",
         "total length bwd packets",
         "total_bwd_bytes",
+        "total length of bwd packet",
     ),
-    "flow_packets_per_s": ("flow packets per second", "flow_packets_per_s"),
-    "flow_bytes_per_s": ("flow bytes per second", "flow_bytes_per_s"),
+    "flow_packets_per_s": ("flow packets per second", "flow_packets_per_s", "flow packets/s"),
+    "flow_bytes_per_s": ("flow bytes per second", "flow_bytes_per_s", "flow bytes/s"),
     "fwd_packet_length_mean": ("fwd packet length mean", "fwd_packet_length_mean"),
     "bwd_packet_length_mean": ("bwd packet length mean", "bwd_packet_length_mean"),
+    "fwd_packet_length_max": ("fwd packet length max",),
+    "fwd_packet_length_min": ("fwd packet length min",),
+    "fwd_packet_length_std": ("fwd packet length std",),
+    "bwd_packet_length_max": ("bwd packet length max",),
+    "bwd_packet_length_min": ("bwd packet length min",),
+    "bwd_packet_length_std": ("bwd packet length std",),
     "packet_length_mean": ("packet length mean", "packet_length_mean"),
     "packet_length_std": ("packet length std", "packet_length_std"),
+    "packet_length_min": ("packet length min",),
+    "packet_length_max": ("packet length max",),
+    "packet_length_variance": ("packet length variance",),
     "flow_iat_mean": ("flow iat mean", "flow_iat_mean"),
     "flow_iat_std": ("flow iat std", "flow_iat_std"),
+    "flow_iat_max": ("flow iat max",),
+    "flow_iat_min": ("flow iat min",),
+    "fwd_iat_total": ("fwd iat total",),
+    "fwd_iat_mean": ("fwd iat mean",),
+    "fwd_iat_std": ("fwd iat std",),
+    "fwd_iat_max": ("fwd iat max",),
+    "fwd_iat_min": ("fwd iat min",),
+    "bwd_iat_total": ("bwd iat total",),
+    "bwd_iat_mean": ("bwd iat mean",),
+    "bwd_iat_std": ("bwd iat std",),
+    "bwd_iat_max": ("bwd iat max",),
+    "bwd_iat_min": ("bwd iat min",),
+    "down_up_ratio": ("down/up ratio",),
+    "average_packet_size": ("average packet size",),
+    "fwd_segment_size_avg": ("fwd segment size avg",),
+    "bwd_segment_size_avg": ("bwd segment size avg",),
+    "fwd_seg_size_min": ("fwd seg size min",),
+    "active_mean": ("active mean",),
+    "active_std": ("active std",),
+    "active_max": ("active max",),
+    "active_min": ("active min",),
+    "idle_mean": ("idle mean",),
+    "idle_std": ("idle std",),
+    "idle_max": ("idle max",),
+    "idle_min": ("idle min",),
+    "fwd_init_win_bytes": ("fwd init win bytes",),
+    "bwd_init_win_bytes": ("bwd init win bytes",),
+    "fwd_act_data_pkts": ("fwd act data pkts",),
+    "subflow_fwd_packets": ("subflow fwd packets",),
+    "subflow_fwd_bytes": ("subflow fwd bytes",),
+    "subflow_bwd_packets": ("subflow bwd packets",),
+    "subflow_bwd_bytes": ("subflow bwd bytes",),
+    "fwd_bytes_bulk_avg": ("fwd bytes/bulk avg",),
+    "fwd_packet_bulk_avg": ("fwd packet/bulk avg",),
+    "fwd_bulk_rate_avg": ("fwd bulk rate avg",),
+    "bwd_bytes_bulk_avg": ("bwd bytes/bulk avg",),
+    "bwd_packet_bulk_avg": ("bwd packet/bulk avg",),
+    "bwd_bulk_rate_avg": ("bwd bulk rate avg",),
 }
 
 _TARGET_NAMES = {
@@ -90,7 +155,7 @@ _ATTACK_TOKENS = (
     "ddos", "dos", "flood", "mirai", "recon", "scan", "spoof", "mitm",
     "injection", "password", "brute", "ransomware", "backdoor", "xss",
     "malware", "attack", "uploading", "fingerprinting", "vulnerability",
-    "exploit", "botnet",
+    "exploit", "botnet", "web",
 )
 
 
