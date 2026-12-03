@@ -114,6 +114,7 @@ def _load_and_split(
     label_candidates: list[str] | None,
     numeric_label_map: dict[str, int] | None,
     label_rules: dict[str, list[str]] | None,
+    label_from_parent_directory: bool,
 ) -> dict[str, Any]:
     frame, input_report = load_dataset_frame(
         path,
@@ -123,6 +124,7 @@ def _load_and_split(
             or config["data"].get("max_rows_per_dataset")
         ),
         random_state=seed,
+        label_from_parent_directory=label_from_parent_directory,
     )
     source_files = frame["_source_file"].astype(str).to_numpy()
     features, target, mapping_report = canonicalize_frame(
@@ -131,6 +133,7 @@ def _load_and_split(
         label_candidates=label_candidates,
         numeric_label_map=numeric_label_map,
         label_rules=label_rules,
+        label_from_parent_directory=label_from_parent_directory,
     )
     unknown_rows = target.isna().to_numpy()
     unknown_count = int(unknown_rows.sum())
@@ -207,7 +210,7 @@ def prepare_datasets(
         _load_and_split(
             item["name"], item["path"], config, seed,
             item.get("label_candidates"), item.get("numeric_label_map"),
-            item.get("label_rules"),
+            item.get("label_rules"), item.get("label_from_parent_directory", False),
         )
         for item in dataset_inputs
     ]
@@ -348,6 +351,7 @@ def prepare_dataset(
     label_candidates: list[str] | None = None,
     numeric_label_map: dict[str, int] | None = None,
     label_rules: dict[str, list[str]] | None = None,
+    label_from_parent_directory: bool = False,
 ) -> PreparedDataset:
     return prepare_datasets(
         [{
@@ -356,6 +360,7 @@ def prepare_dataset(
             "label_candidates": label_candidates,
             "numeric_label_map": numeric_label_map,
             "label_rules": label_rules,
+            "label_from_parent_directory": label_from_parent_directory,
         }],
         config, output_dir, seed,
     )[0]

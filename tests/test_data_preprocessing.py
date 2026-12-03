@@ -100,3 +100,97 @@ def test_dataset_profile_reports_file_counts_and_duplicates(tmp_path):
     assert result["duplicate_rows"] >= 1
     assert result["file_count"] == 1
     assert result["file_level_statistics"]["sample.csv"]["rows"] == 41
+
+
+def test_parent_directory_labels_are_used_for_profile_and_preparation(tmp_path):
+    root = tmp_path / "ciciot"
+    benign_dir = root / "Benign_Final"
+    attack_dir = root / "DDoS-ACK_Fragmentation"
+    benign_dir.mkdir(parents=True)
+    attack_dir.mkdir()
+    _sample_frame(20).drop(columns="Label").to_csv(
+        benign_dir / "benign.csv", index=False
+    )
+    _sample_frame(20).drop(columns="Label").to_csv(
+        attack_dir / "attack.csv", index=False
+    )
+
+    profile = profile_dataset(
+        "ciciot2023", root, chunk_size=7, label_from_parent_directory=True
+    )
+    assert profile["label_column"] == "_source_label"
+    assert profile["label_source"] == "parent_directory"
+    assert profile["class_distribution"] == {
+        "Benign_Final": 20,
+        "DDoS-ACK_Fragmentation": 20,
+    }
+
+    research_config = load_config("configs/research.yaml")
+    entry = research_config["datasets"]["entries"]["ciciot2023"]
+    assert entry["label_from_parent_directory"] is True
+    config = load_config("configs/smoke.yaml")
+    config["data"]["group_split"] = False
+    prepared = prepare_dataset(
+        "ciciot2023",
+        root,
+        config,
+        tmp_path / "prepared",
+        seed=42,
+        label_candidates=entry["label_columns"],
+        numeric_label_map=entry["numeric_label_map"],
+        label_rules=entry["label_rules"],
+        label_from_parent_directory=entry["label_from_parent_directory"],
+    )
+    labels = np.concatenate([
+        prepared.y_train, prepared.y_validation, prepared.y_test
+    ])
+    assert np.bincount(labels, minlength=2).tolist() == [20, 20]
+
+
+def test_all_observed_ciciot_parent_labels_have_explicit_binary_mappings():
+    source_labels = [
+        "Benign_Final",
+        "Backdoor_Malware",
+        "BrowserHijacking",
+        "CommandInjection",
+        "DDoS-ACK_Fragmentation",
+        "DDoS-HTTP_Flood",
+        "DDoS-ICMP_Flood",
+        "DDoS-ICMP_Fragmentation",
+        "DDoS-PSHACK_FLOOD",
+        "DDoS-RSTFINFLOOD",
+        "DDoS-SYN_Flood",
+        "DDoS-SlowLoris",
+        "DDoS-SynonymousIP_Flood",
+        "DDoS-TCP_Flood",
+        "DDoS-UDP_Flood",
+        "DDoS-UDP_Fragmentation",
+        "DNS_Spoofing",
+        "DictionaryBruteForce",
+        "DoS-HTTP_Flood",
+        "DoS-SYN_Flood",
+        "DoS-TCP_Flood",
+        "DoS-UDP_Flood",
+        "MITM-ArpSpoofing",
+        "Mirai-greeth_flood",
+        "Mirai-greip_flood",
+        "Mirai-udpplain",
+        "Recon-HostDiscovery",
+        "Recon-OSScan",
+        "Recon-PingSweep",
+        "Recon-PortScan",
+        "SqlInjection",
+        "Uploading_Attack",
+        "VulnerabilityScan",
+        "XSS",
+    ]
+    config = load_config("configs/research.yaml")
+    rules = config["datasets"]["entries"]["ciciot2023"]["label_rules"]
+    mapped, report = map_binary_labels(
+        pd.Series(source_labels), "ciciot2023", label_rules=rules
+    )
+
+    assert mapped.notna().all()
+    assert mapped.iloc[0] == 0
+    assert mapped.iloc[1:].eq(1).all()
+    assert report["unknown_label_counts"] == {}

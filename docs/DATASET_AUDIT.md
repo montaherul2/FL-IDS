@@ -48,6 +48,14 @@ uses `0 = benign` and `1 = attack`; unknown labels fail under the default
 unmapped classes. If release labels differ, explicitly update the rules and
 add a test for the observed labels before running experiments.
 
+The CICIoT2023 CSV release staged for this study stores class names in the
+parent directories rather than in a label column. With
+`label_from_parent_directory` enabled for CICIoT2023, the loader records the
+parent directory as the source label: `Benign_Final` maps to benign, and the
+explicitly configured attack-class directories map to attack. The audit
+reports these original class names. Unknown directory labels remain unknown
+and fail during preparation; do not infer that arbitrary folders are attacks.
+
 ## Shared feature review
 
 For a multi-dataset run, compare the publisher's feature definitions and

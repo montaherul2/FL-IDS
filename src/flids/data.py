@@ -174,6 +174,19 @@ def _label_column(columns: list[Any], candidates: list[str] | None = None) -> st
     raise DatasetError(f"No recognized label column among: {[str(c) for c in columns]}")
 
 
+def _resolve_label_column(
+    columns: list[Any],
+    candidates: list[str] | None = None,
+    label_from_parent_directory: bool = False,
+) -> str:
+    try:
+        return _label_column(columns, candidates)
+    except DatasetError:
+        if label_from_parent_directory and "_source_label" in columns:
+            return "_source_label"
+        raise
+
+
 def map_binary_labels(
     labels: pd.Series,
     dataset: str,
@@ -244,8 +257,11 @@ def canonicalize_frame(
     label_candidates: list[str] | None = None,
     numeric_label_map: dict[str, int] | None = None,
     label_rules: dict[str, list[str]] | None = None,
+    label_from_parent_directory: bool = False,
 ) -> tuple[pd.DataFrame, pd.Series, dict[str, Any]]:
-    label_column = _label_column(list(frame.columns), label_candidates)
+    label_column = _resolve_label_column(
+        list(frame.columns), label_candidates, label_from_parent_directory
+    )
     target, label_report = map_binary_labels(
         frame[label_column], dataset, numeric_label_map, label_rules
     )
@@ -289,6 +305,7 @@ def load_dataset_frame(
     chunk_size: int = 100_000,
     sample_rows: int | None = None,
     random_state: int = 42,
+    label_from_parent_directory: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     if sample_rows is not None and sample_rows < 1:
         raise ValueError("sample_rows must be positive.")
@@ -302,6 +319,8 @@ def load_dataset_frame(
         for chunk in iter_table_chunks(file_path, chunk_size):
             total_rows += len(chunk)
             chunk["_source_file"] = file_path.name
+            if label_from_parent_directory:
+                chunk["_source_label"] = file_path.parent.name
             if sample_rows is None:
                 chunks.append(chunk)
             else:
@@ -405,6 +424,8 @@ def acquire_dataset(
 def _hashes_and_duplicates(
     chunks: Iterator[pd.DataFrame],
     temp_dir: Path,
+    label_candidates: list[str] | None = None,
+    label_from_parent_directory: bool = False,
 ) -> tuple[
     int, int, Counter[str], dict[str, str], list[pd.DataFrame],
     Counter[str], Counter[str], dict[str, Any], dict[str, Any],
@@ -441,7 +462,9 @@ def _hashes_and_duplicates(
                                 unique_capped.add(str(column))
                                 break
                             values.add(value)
-                candidate = _label_column(list(frame.columns))
+                candidate = _resolve_label_column(
+                    list(frame.columns), label_candidates, label_from_parent_directory
+                )
                 counts = frame[candidate].astype(str).value_counts(dropna=False).to_dict()
                 labels.update(counts)
                 file_stats[source_file]["class_distribution"].update(counts)
@@ -490,6 +513,7 @@ def profile_dataset(
     chunk_size: int = 100_000,
     correlation_sample_rows: int = 50_000,
     label_candidates: list[str] | None = None,
+    label_from_parent_directory: bool = False,
 ) -> dict[str, Any]:
     files = discover_files(path)
     temp_dir = Path(tempfile.gettempdir())
@@ -498,15 +522,23 @@ def profile_dataset(
         for file in files:
             for chunk in iter_table_chunks(file, chunk_size):
                 chunk.attrs["source_file"] = file.name
+                if label_from_parent_directory:
+                    chunk["_source_label"] = file.parent.name
                 yield chunk
 
     # Profile's known label candidates are used in preference order per dataset.
     (
         rows, duplicates, labels, dtypes, samples, missing, infinite,
         file_stats, uniqueness,
-    ) = _hashes_and_duplicates(frames(), temp_dir)
+    ) = _hashes_and_duplicates(
+        frames(), temp_dir, label_candidates, label_from_parent_directory
+    )
     first = next(iter_table_chunks(files[0], min(chunk_size, 1000)))
-    label_column = _label_column(list(first.columns), label_candidates)
+    if label_from_parent_directory:
+        first["_source_label"] = files[0].parent.name
+    label_column = _resolve_label_column(
+        list(first.columns), label_candidates, label_from_parent_directory
+    )
     identifiers = [column for column in first.columns if _is_identifier(column)]
     numeric_columns = [column for column, dtype in dtypes.items()
                        if pd.api.types.is_numeric_dtype(pd.Series([], dtype=dtype))]
@@ -562,6 +594,9 @@ def profile_dataset(
         "infinite_value_total": int(sum(infinite.values())),
         "duplicate_rows": duplicates,
         "label_column": label_column,
+        "label_source": (
+            "parent_directory" if label_column == "_source_label" else "column"
+        ),
         "class_distribution": dict(labels),
         "file_level_statistics": file_stats,
         "numeric_feature_count": len(numeric_columns),
@@ -594,6 +629,9 @@ def audit_datasets(
                 chunk_size=int(config["data"]["chunk_size"]),
                 correlation_sample_rows=int(config["data"]["correlation_sample_rows"]),
                 label_candidates=dataset_config.get("label_columns"),
+                label_from_parent_directory=dataset_config.get(
+                    "label_from_parent_directory", False
+                ),
             )
         except (FileNotFoundError, DatasetError, OSError, ValueError) as error:
             failures[dataset] = str(error)

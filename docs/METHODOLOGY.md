@@ -16,7 +16,11 @@ candidates, benign values, attack values, and numeric labels are stored in
 `configs/datasets.yaml` and merged into the research configuration. Unknown
 labels cause an error by default. A mapping report records the resolved source
 label and counts. Check those mappings against the dataset release before
-training; change them explicitly if the publisher's version differs.
+training; change them explicitly if the publisher's version differs. The
+CICIoT2023 CSV layout used here has class-specific parent directories instead
+of an in-file label column. Its parent directory is used as the source label,
+with `Benign_Final` mapped to benign and explicitly configured attack classes
+mapped to attack.
 
 The pipeline uses explicitly mapped canonical features, removes known
 identifier-like fields, rejects missing canonical feature definitions, and

@@ -63,6 +63,9 @@ def _dataset_inputs(config: dict[str, Any]) -> list[dict[str, Any]]:
             "label_candidates": entry.get("label_columns"),
             "numeric_label_map": entry.get("numeric_label_map"),
             "label_rules": entry.get("label_rules"),
+            "label_from_parent_directory": entry.get(
+                "label_from_parent_directory", False
+            ),
         })
     return items
 
