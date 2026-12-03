@@ -426,13 +426,20 @@ def _hashes_and_duplicates(
     temp_dir: Path,
     label_candidates: list[str] | None = None,
     label_from_parent_directory: bool = False,
+    check_duplicates: bool = True,
 ) -> tuple[
-    int, int, Counter[str], dict[str, str], list[pd.DataFrame],
+    int, int | None, Counter[str], dict[str, str], list[pd.DataFrame],
     Counter[str], Counter[str], dict[str, Any], dict[str, Any],
 ]:
-    fd, db_name = tempfile.mkstemp(prefix="flids-profile-", suffix=".sqlite", dir=temp_dir)
-    os.close(fd)
-    path = Path(db_name)
+    path: Path | None = None
+    connection: sqlite3.Connection | None = None
+    if check_duplicates:
+        fd, db_name = tempfile.mkstemp(
+            prefix="flids-profile-", suffix=".sqlite", dir=temp_dir
+        )
+        os.close(fd)
+        path = Path(db_name)
+        connection = sqlite3.connect(path)
     labels: Counter[str] = Counter()
     missing: Counter[str] = Counter()
     infinite: Counter[str] = Counter()
@@ -443,39 +450,39 @@ def _hashes_and_duplicates(
     file_stats: dict[str, dict[str, Any]] = {}
     rows = 0
     duplicate_count = 0
-    connection = sqlite3.connect(path)
     try:
-        with connection:
+        if connection is not None:
             connection.execute("CREATE TABLE hashes (value TEXT PRIMARY KEY)")
-            for frame in chunks:
-                rows += len(frame)
-                source_file = str(frame.attrs.get("source_file", "unknown"))
-                file_stats.setdefault(source_file, {"rows": 0, "class_distribution": Counter()})
-                file_stats[source_file]["rows"] += len(frame)
-                for column in frame.columns:
-                    dtypes.setdefault(str(column), str(frame[column].dtype))
-                    missing[str(column)] += int(frame[column].isna().sum())
-                    values = distinct.setdefault(str(column), set())
-                    if len(values) < 5000:
-                        for value in frame[column].dropna().astype(str).unique():
-                            if len(values) == 5000:
-                                unique_capped.add(str(column))
-                                break
-                            values.add(value)
-                candidate = _resolve_label_column(
-                    list(frame.columns), label_candidates, label_from_parent_directory
-                )
-                counts = frame[candidate].astype(str).value_counts(dropna=False).to_dict()
-                labels.update(counts)
-                file_stats[source_file]["class_distribution"].update(counts)
-                numeric = frame.select_dtypes(include=[np.number])
-                if len(numeric):
-                    infinite.update({
-                        str(column): int(np.isinf(
-                            numeric[column].to_numpy(dtype=float, na_value=np.nan)
-                        ).sum())
-                        for column in numeric
-                    })
+        for frame in chunks:
+            rows += len(frame)
+            source_file = str(frame.attrs.get("source_file", "unknown"))
+            file_stats.setdefault(source_file, {"rows": 0, "class_distribution": Counter()})
+            file_stats[source_file]["rows"] += len(frame)
+            for column in frame.columns:
+                dtypes.setdefault(str(column), str(frame[column].dtype))
+                missing[str(column)] += int(frame[column].isna().sum())
+                values = distinct.setdefault(str(column), set())
+                if len(values) < 5000:
+                    for value in frame[column].dropna().astype(str).unique():
+                        if len(values) == 5000:
+                            unique_capped.add(str(column))
+                            break
+                        values.add(value)
+            candidate = _resolve_label_column(
+                list(frame.columns), label_candidates, label_from_parent_directory
+            )
+            counts = frame[candidate].astype(str).value_counts(dropna=False).to_dict()
+            labels.update(counts)
+            file_stats[source_file]["class_distribution"].update(counts)
+            numeric = frame.select_dtypes(include=[np.number])
+            if len(numeric):
+                infinite.update({
+                    str(column): int(np.isinf(
+                        numeric[column].to_numpy(dtype=float, na_value=np.nan)
+                    ).sum())
+                    for column in numeric
+                })
+            if connection is not None:
                 row_hashes = pd.util.hash_pandas_object(frame, index=False).astype("uint64")
                 for value in row_hashes:
                     cursor = connection.execute(
@@ -483,9 +490,10 @@ def _hashes_and_duplicates(
                     )
                     if cursor.rowcount == 0:
                         duplicate_count += 1
-                if len(numeric) and sum(map(len, samples)) < 50_000:
-                    take = min(len(numeric), 5_000)
-                    samples.append(numeric.sample(n=take, random_state=42))
+            if len(numeric) and sum(map(len, samples)) < 50_000:
+                take = min(len(numeric), 5_000)
+                samples.append(numeric.sample(n=take, random_state=42))
+        if connection is not None:
             connection.commit()
         serialized_files = {
             name: {
@@ -495,7 +503,8 @@ def _hashes_and_duplicates(
             for name, values in file_stats.items()
         }
         return (
-            rows, duplicate_count, labels, dtypes, samples, missing, infinite,
+            rows, duplicate_count if check_duplicates else None,
+            labels, dtypes, samples, missing, infinite,
             serialized_files,
             {
                 "distinct_values_sampled": {key: len(values) for key, values in distinct.items()},
@@ -503,8 +512,10 @@ def _hashes_and_duplicates(
             },
         )
     finally:
-        connection.close()
-        path.unlink(missing_ok=True)
+        if connection is not None:
+            connection.close()
+        if path is not None:
+            path.unlink(missing_ok=True)
 
 
 def profile_dataset(
@@ -514,6 +525,7 @@ def profile_dataset(
     correlation_sample_rows: int = 50_000,
     label_candidates: list[str] | None = None,
     label_from_parent_directory: bool = False,
+    check_duplicates: bool = True,
 ) -> dict[str, Any]:
     files = discover_files(path)
     temp_dir = Path(tempfile.gettempdir())
@@ -531,7 +543,8 @@ def profile_dataset(
         rows, duplicates, labels, dtypes, samples, missing, infinite,
         file_stats, uniqueness,
     ) = _hashes_and_duplicates(
-        frames(), temp_dir, label_candidates, label_from_parent_directory
+        frames(), temp_dir, label_candidates, label_from_parent_directory,
+        check_duplicates,
     )
     first = next(iter_table_chunks(files[0], min(chunk_size, 1000)))
     if label_from_parent_directory:
@@ -593,6 +606,7 @@ def profile_dataset(
         "infinite_values": dict(infinite),
         "infinite_value_total": int(sum(infinite.values())),
         "duplicate_rows": duplicates,
+        "duplicate_check_performed": check_duplicates,
         "label_column": label_column,
         "label_source": (
             "parent_directory" if label_column == "_source_label" else "column"
@@ -632,6 +646,9 @@ def audit_datasets(
                 label_from_parent_directory=dataset_config.get(
                     "label_from_parent_directory", False
                 ),
+                check_duplicates=bool(config["data"].get(
+                    "audit_exact_duplicate_check", False
+                )),
             )
         except (FileNotFoundError, DatasetError, OSError, ValueError) as error:
             failures[dataset] = str(error)
@@ -690,7 +707,11 @@ def audit_datasets(
             f"- Rows: {profile['rows']:,}; columns: {profile['columns']}; files: {profile['file_count']}.",
             f"- Label column: `{profile['label_column']}`.",
             f"- Class counts: `{json.dumps(profile['class_distribution'], sort_keys=True)}`.",
-            f"- Duplicate row hashes detected: {profile['duplicate_rows']:,}.",
+            (
+                f"- Duplicate row hashes detected: {profile['duplicate_rows']:,}."
+                if profile["duplicate_rows"] is not None
+                else "- Exact duplicate-row check: not run."
+            ),
             f"- Candidate canonical features: {mapped_features}.",
             "",
         ]
