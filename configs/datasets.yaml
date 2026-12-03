@@ -1,0 +1,48 @@
+datasets:
+  ciciot2023:
+    description: CIC IoT Dataset 2023
+    source: https://www.unb.ca/cic/datasets/iotdataset-2023.html
+    label_candidates: [Label, label, Attack_label, class]
+    numeric_label_map: {"0": 0, "1": 1}
+    benign_values: [benign, benign traffic, normal, normal traffic, "0"]
+    attack_values:
+      - ddos
+      - dos
+      - recon
+      - web-based
+      - brute force
+      - bruteforce
+      - spoofing
+      - mirai
+      - malware
+      - attack
+      - "1"
+  edge_iiotset:
+    description: Edge-IIoTset
+    source: https://doi.org/10.1109/ACCESS.2022.3165809
+    label_candidates: [Attack_label, Attack_type, label, class]
+    numeric_label_map: {"0": 0, "1": 1}
+    benign_values: [benign, normal, normal traffic, "0"]
+    attack_values:
+      - ddos
+      - dos
+      - reconnaissance
+      - mitm
+      - injection
+      - password
+      - uploading
+      - ransomware
+      - xss
+      - backdoor
+      - vulnerability_scanner
+      - fingerprinting
+      - port_scanning
+      - attack
+      - "1"
+  iot_diad2024:
+    description: CIC IoT-DIAD 2024
+    source: https://www.unb.ca/cic/datasets/iot-diad-2024.html
+    label_candidates: [label, Label, attack, class]
+    numeric_label_map: {"0": 0, "1": 1}
+    benign_values: [benign, benign traffic, normal, "0"]
+    attack_values: [attack, ddos, dos, scan, reconnaissance, mitm, spoofing, "1"]

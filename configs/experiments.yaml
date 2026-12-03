@@ -1,0 +1,16 @@
+experiments:
+  - name: local
+    algorithm: local
+    partition: dirichlet
+  - name: centralized
+    algorithm: centralized
+    partition: all
+  - name: fedavg_iid
+    algorithm: fedavg
+    partition: iid
+  - name: fedavg_non_iid
+    algorithm: fedavg
+    partition: dirichlet
+  - name: fedprox_non_iid
+    algorithm: fedprox
+    partition: dirichlet

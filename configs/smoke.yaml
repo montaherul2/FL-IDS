@@ -1,0 +1,86 @@
+project:
+  name: FL-IDS-synthetic-smoke
+  seed: 42
+  output_dir: results/smoke
+  data_dir: data
+
+environment:
+  device: auto
+  num_workers: 0
+  pin_memory: true
+  mixed_precision: true
+  cpu_threads: 2
+  oom_batch_sizes: [32, 16, 8]
+
+datasets:
+  enabled: [synthetic_iot]
+  optional: []
+  entries:
+    synthetic_iot:
+      path: data/smoke
+      label_columns: [label]
+      numeric_label_map: {}
+
+classification:
+  benign_label: 0
+  attack_label: 1
+  unknown_label_policy: error
+
+data:
+  test_size: 0.20
+  validation_size: 0.10
+  remove_duplicates: true
+  chunk_size: 128
+  correlation_sample_rows: 1000
+  minimum_shared_features: 2
+  confirmed_shared_features: []
+  group_split: false
+  explicit_sample_rows: null
+
+clients:
+  num_clients: 4
+  dirichlet_alpha: 0.35
+  client_fraction: 1.0
+  partition_methods: [iid, dirichlet]
+
+model:
+  hidden_dimensions: [16, 8]
+  dropout: 0.1
+
+training:
+  learning_rate: 0.01
+  batch_size: 32
+  local_epochs: 1
+  centralized_epochs: 2
+  weight_decay: 0.0
+  class_weighting: true
+  gradient_clip_norm: 5.0
+  precision: fp32
+
+federated:
+  rounds: 2
+  local_epochs: 1
+  client_fraction: 1.0
+  proximal_mu: 0.01
+  resume: true
+
+experiments:
+  local: true
+  centralized: true
+  fedavg_iid: true
+  fedavg_non_iid: true
+  fedprox_non_iid: true
+  cross_dataset: false
+  multi_dataset: false
+
+evaluation:
+  primary_metrics: [macro_f1, attack_recall, fpr]
+  additional_metrics: [accuracy, mcc, roc_auc, pr_auc]
+
+reproducibility:
+  seeds: [42]
+  deterministic: true
+
+checkpointing:
+  enabled: true
+  save_every_round: true
