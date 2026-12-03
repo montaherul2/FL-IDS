@@ -147,6 +147,18 @@ def test_parent_directory_labels_are_used_for_profile_and_preparation(tmp_path):
     assert np.bincount(labels, minlength=2).tolist() == [20, 20]
 
 
+def test_dataset_profile_can_skip_expensive_duplicate_check(tmp_path):
+    source = tmp_path / "sample.csv"
+    _sample_frame(20).to_csv(source, index=False)
+
+    result = profile_dataset(
+        "synthetic_iot", source, check_duplicates=False
+    )
+
+    assert result["duplicate_rows"] is None
+    assert result["duplicate_check_performed"] is False
+
+
 def test_all_observed_ciciot_parent_labels_have_explicit_binary_mappings():
     source_labels = [
         "Benign_Final",

@@ -32,7 +32,11 @@ python scripts/run_experiments.py --config configs/research.yaml --stage audit
 
 The audit profiles supported CSV/Parquet inputs by chunks, recording input
 fingerprints, row counts, label distributions, missing/infinite/constant
-fields, duplicates, and candidate feature overlap. It does not prove that
+fields, and candidate feature overlap. Exact duplicate-row hashing is disabled
+by default for the full research audit because it performs an expensive
+per-row SQLite check; enable `data.audit_exact_duplicate_check` only when that
+full check is specifically needed. The report states whether it was run. The
+audit does not prove that
 matching names have matching units, definitions, or measurement procedures.
 
 Check `results/reports/dataset_profile.md`,
