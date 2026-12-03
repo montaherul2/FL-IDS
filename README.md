@@ -45,18 +45,25 @@ FedAvg. Use the same packet extractor on both publishers' PCAP captures:
    preserving the publishers' benign/attack directory names. CICIoT2023 access
    is through UNB; Edge-IIoTset access is through IEEE DataPort. The repository
    does not embed credentials or assume direct-download URLs.
-2. Extract a shared packet-level schema. For a small pipeline check, add
-   `--max-packets-per-capture 1000`; this is deliberately marked incomplete and
-   the research audit will refuse it. Omit that option for a full extraction:
+2. Run the study command once. It extracts (or reuses) the shared packet-level
+   schema, audits compatibility, then trains, evaluates, and writes reports.
+   The derived files are kept under the configured directory so unchanged
+   captures are not re-extracted on a later run:
 
    ```powershell
-   python scripts/extract_pcaps.py --config configs/research_pcap.yaml `
+   python scripts/run_pcap_study.py --config configs/research_pcap.yaml `
      --ciciot-root data/raw/ciciot2023/PCAP `
      --edge-root data/raw/edge_iiotset `
-     --output-dir data/derived/pcap
+     --derived-dir data/derived/pcap `
+     --results-dir results
    ```
 
-3. Audit the complete extraction before preparation or training:
+   For a pipeline-only check, use `scripts/extract_pcaps.py` with
+   `--max-packets-per-capture 1000`; the research audit intentionally refuses
+   bounded output.
+3. The study command runs the audit before training and stops if it finds an
+   invalid label, missing feature, or incomplete extraction. To audit without
+   launching training, run:
 
    ```powershell
    python scripts/run_experiments.py --config configs/research_pcap.yaml --stage audit
@@ -66,32 +73,16 @@ FedAvg. Use the same packet extractor on both publishers' PCAP captures:
    Then inspect `results/reports/dataset_profile.md` and the manifests in
    `data/derived/pcap/`. Do not proceed if a dataset is missing, a capture
    label is unknown, or the audit fails.
-4. Check available disk and RAM before running:
-
-   ```powershell
-   python scripts/run_experiments.py --config configs/research_pcap.yaml --dry-run
-   python scripts/run_experiments.py --config configs/research_pcap.yaml --stage all
-   ```
-
-   PCAP extraction itself is streamed, but the current training preparation
+4. Check available disk and RAM before the full run. PCAP extraction itself is
+   streamed, but the current training preparation
    loads the derived dataset into memory. A full capture set may exceed a
    Colab runtime's RAM or disk; do not treat a bounded pilot as a full-dataset
    result.
 
-   To override a path without editing YAML:
-
-   ```powershell
-   python scripts/run_experiments.py --config configs/research.yaml --stage audit `
-     --set datasets.entries.ciciot2023.path=data/raw/ciciot2023 `
-     --set datasets.entries.edge_iiotset.path=data/raw/edge_iiotset
-   ```
-
-The configured two-dataset run intentionally stops if data are missing, labels
-are unknown, or feature compatibility has not been confirmed. The current data
-preparation path loads data into memory; do not launch a full run unless the
-runtime has enough RAM. Explicit row sampling is available for development
-only, is recorded in artifacts, and must not be used as an unreported
-full-dataset experiment.
+The configured two-dataset run intentionally stops if data are missing,
+capture labels are unknown, or feature compatibility has not been confirmed.
+Explicit row sampling is available for development only, is recorded in
+artifacts, and must not be used as an unreported full-dataset experiment.
 
 The [official CICIoT2023 page](https://www.unb.ca/cic/datasets/iotdataset-2023.html)
 describes its original PCAP directory and links the dataset download portal.

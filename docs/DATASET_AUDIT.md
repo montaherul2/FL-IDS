@@ -60,12 +60,17 @@ train/validation/test splits.
 Run from the repository root, preserving the publisher's directory labels:
 
 ```powershell
-python scripts/extract_pcaps.py --config configs/research_pcap.yaml `
+python scripts/run_pcap_study.py --config configs/research_pcap.yaml `
   --ciciot-root data/raw/ciciot2023/PCAP `
   --edge-root data/raw/edge_iiotset `
-  --output-dir data/derived/pcap
-python scripts/run_experiments.py --config configs/research_pcap.yaml --stage audit
+  --derived-dir data/derived/pcap `
+  --run-id first-full-study
 ```
+
+This single command extracts the data, runs the compatibility audit, and then
+continues to training, evaluation, and reporting only if the audit passes.
+Use `scripts/run_experiments.py --stage audit` when you explicitly want an
+audit-only run.
 
 The generated shared numeric features are: captured frame length; IPv4 total
 length or IPv6 packet length; IPv4 protocol or IPv6 next-header number; TTL or

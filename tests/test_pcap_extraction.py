@@ -19,6 +19,7 @@ def test_pcap_research_config_inherits_shared_extractor_schema():
     )
     assert config["data"]["confirmed_shared_features"] == list(FEATURE_COLUMNS)
     assert config["data"]["remove_duplicates"] is False
+    assert config["data"]["require_complete_pcap_extraction"] is True
 
 
 def test_pcap_extractor_streams_common_features_and_capture_labels(tmp_path):
