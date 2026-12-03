@@ -76,6 +76,16 @@ runtime has enough RAM. Explicit row sampling is available for development
 only, is recorded in artifacts, and must not be used as an unreported
 full-dataset experiment.
 
+Download CICIoT2023 from the [official UNB dataset page](https://www.unb.ca/cic/datasets/iotdataset-2023.html)
+and Edge-IIoTset from its [IEEE DataPort record](https://ieee-dataport.org/documents/edge-iiotset-new-comprehensive-realistic-cyber-security-dataset-iot-and-iiot-applications),
+then place the extracted CSV files in the Drive folders described in the
+Colab notebook. Both pages link to the publisher's dataset access route; the
+DataPort record requires sign-in to access files. It lists CC BY 4.0 and
+states that academic research use is free. The record also links the author's
+Kaggle listing for updates, but its license metadata differs; verify the
+terms for the exact copy you use. See [dataset acquisition and audit](docs/DATASET_AUDIT.md)
+for provenance and compatibility requirements.
+
 ## Runtime and recovery
 
 At startup the runner reports platform, CPU/RAM/disk, CUDA/GPU details, and

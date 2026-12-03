@@ -4,14 +4,22 @@
 
 | Dataset | Configured path | Source / provenance | Current status |
 |---|---|---|---|
-| CICIoT2023 | `data/raw/ciciot2023` | [CIC dataset page](https://www.unb.ca/cic/datasets/iotdataset-2023.html) | Must be supplied and audited. Tracked processed files elsewhere in this repository are an explicitly documented unofficial mirror; do not silently treat them as the official release. |
-| Edge-IIoTset | `data/raw/edge_iiotset` | [Dataset paper DOI](https://doi.org/10.1109/ACCESS.2022.3165809) | Must be supplied from an authorized release. The DOI is a citation, not a direct download URL. |
+| CICIoT2023 | `data/raw/ciciot2023` | [Official UNB dataset page](https://www.unb.ca/cic/datasets/iotdataset-2023.html), including its [Download the dataset link](http://cicresearch.ca/IOTDataset/CIC_IOT_Dataset2023/) | Obtain the official release from the UNB page. The download portal requires registration. Prefer the CSV flow-feature directory for this project; PCAPs are not required. Tracked processed files elsewhere in this repository are an explicitly documented unofficial mirror; do not silently treat them as the official release. |
+| Edge-IIoTset | `data/raw/edge_iiotset` | [Official IEEE DataPort record](https://ieee-dataport.org/documents/edge-iiotset-new-comprehensive-realistic-cyber-security-dataset-iot-and-iiot-applications); [dataset DOI](https://doi.org/10.21227/mbc1-1h68); [original paper DOI](https://doi.org/10.1109/ACCESS.2022.3165809) | Download the CSV files from IEEE DataPort after signing in. The record lists a 1.48 GB ZIP, CC BY 4.0 metadata, and free academic research use; verify the current record's terms when acquiring it. |
 | CIC IoT-DIAD 2024 | `data/raw/iot_diad2024` | [CIC dataset page](https://www.unb.ca/cic/datasets/iot-diad-2024.html) | Optional; not enabled by default and not verified as complete in the checkout. |
 
 Use publisher documentation to determine release, license, feature meaning,
 and label semantics. Record the exact archive/file hashes and acquisition
 date in the run materials. Do not commit credentials or redistribute data
 without permission.
+
+The Colab notebook stages official files from Drive but does not automate
+publisher sign-in. Download CICIoT2023 from the UNB page and Edge-IIoTset from
+IEEE DataPort once, then keep the extracted CSV files in Drive for subsequent
+runs. IEEE DataPort links to the dataset author's Kaggle listing for updates;
+that listing reports different license terms, so use it only after checking
+the terms for the exact copy and record its source/version if selected. Do not
+silently treat a Kaggle copy as the IEEE DataPort release.
 
 ## Audit workflow
 
