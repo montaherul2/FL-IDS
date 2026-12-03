@@ -21,7 +21,7 @@ truth; the GitHub copy is the same file, pushed after each update.
 Statuses: DONE / IN PROGRESS / FAILED-then-resolved / PENDING /
 BLOCKED (needs the user).
 
-## Status table (updated 3 Dec 14:48 MST / 21:48 UTC)
+## Status table (updated 3 Dec 14:55 MST / 21:55 UTC)
 
 | Step | Status | Evidence |
 |---|---|---|
@@ -34,7 +34,7 @@ BLOCKED (needs the user).
 | 6. Figures + tables (real runs only) | PENDING | Waits on Kaggle outputs in sandbox |
 | 7. Full LaTeX paper (.tex + compiled PDF) | PENDING | Waits on Step 5 results |
 | 8. Explanation PDF (whole work, A-to-Z) | PENDING | Waits on Step 7 |
-| 9. Everything pushed to GitHub | IN PROGRESS | PR #11 + PR #12 open (see below); this tracker pushed as its own PR |
+| 9. Everything pushed to GitHub | IN PROGRESS | PR #11 + PR #12 open (see below); PR #14 (federated.py fix) open; this tracker pushed as its own PR |
 | Backup: PR #11 + #12 material in sandbox | DONE | Backup complete 3 Dec ~14:02 MST, verified on disk: 8 files (7 branch files + README) at `~/workspace/flids-audit/backup-pr11-pr12/` (100K total) |
 
 ## Done
@@ -62,6 +62,15 @@ BLOCKED (needs the user).
   counts ONLY (4 features) — CICIoT2023 has no packet-length/flow-IAT
   columns, flow_duration dropped (no DataSense timestamps in frozen
   splits). Zero file overlap with PR #11.
+- PR #14 OPEN (branch `fix/federated-convergence-empty-slice`, commit
+  d93a57f, open, mergeable, clean; base main 3aea8345): fixes the
+  federated.py:215 crash — the convergence loop started at
+  end=patience, so its first iteration called max(scores[:0]) = max([]).
+  Fix: loop starts at patience+1 (one line + comment), no training
+  logic changed. Verified: repro with the Kaggle 20-round score list
+  crashes on old code, passes on new (rounds_to_convergence = 13);
+  regression test added; full suite 29 passed. The Kaggle session patch
+  is the same fix applied in-session; this PR is the repo copy.
 - DataSense CANNOT train through the framework as-is, even alone at
   20% (canonicalize_frame raises DatasetError) — a "20% test on all
   three" only covers two datasets until the mapping work (Step 2) is
@@ -180,3 +189,11 @@ BLOCKED (needs the user).
   numbers, no metrics saved. Decision: session patch + re-run (partials
   to Drive "hi" first); repo fix PR being prepared. Tracker updated;
   user asleep.
+- 3 Dec ~14:52 MST — Drive upload snag: partial outputs (3.5 MB zip +
+  68 KB notebook) are downloaded in the browser, but Drive "hi" upload
+  fails (file ID not granted to the task; no file-input element found).
+  Decision: re-run first, retry upload after (drag-and-drop); files are
+  safe on his PC, nothing lost.
+- 3 Dec ~14:55 MST — PR #14 opened (repo fix for the convergence
+  crash, verified, 29 tests pass). Pilot re-run still in progress on
+  Kaggle; user asleep.
