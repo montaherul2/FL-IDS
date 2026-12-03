@@ -22,21 +22,26 @@ of an in-file label column. Its parent directory is used as the source label,
 with `Benign_Final` mapped to benign and explicitly configured attack classes
 mapped to attack.
 
-The pipeline uses explicitly mapped canonical features, removes known
-identifier-like fields, rejects missing canonical feature definitions, and
-does not zero-fill features absent from a dataset. Multiple-dataset runs
-require manually confirmed shared feature names and matching inferred types.
-This is only a gate for manual semantic review, not an automatic assertion of
-equivalence.
+The primary cross-dataset workflow reads raw PCAPs from both sources and
+applies the same streaming packet extractor. Its numeric feature schema is
+frame length, IP packet length, IP protocol/next-header number, TTL/hop limit,
+transport payload length, within-capture inter-arrival time, TCP/UDP/ICMP
+indicators, and eight TCP flag bits. IP addresses and transport ports are
+excluded. The first packet's inter-arrival time and fields absent from a packet
+are missing and imputed using training data only. The extractor definitions
+and version are saved in an extraction manifest; the audit blocks bounded
+pilot extracts. The source CSV tables remain useful for dataset-specific
+baselines, but are not presumed to share semantic feature definitions.
 
 ## Splits and preprocessing
 
 For each dataset and seed, the default proportions are 70% train, 10%
-validation, and 20% test. If the source files provide at least three groups,
-the implementation attempts a source-file group split and verifies that all
+validation, and 20% test. PCAP-derived CSVs retain one file per capture, and
+the implementation attempts a capture-file group split and verifies that all
 splits contain both labels; otherwise it uses a stratified random-row split.
 The actual method and class counts are saved. Duplicate feature/label rows
-are removed before splitting by default.
+are removed before splitting by default in the CSV workflow. The PCAP research
+config disables deduplication because repeated packets are traffic observations.
 
 Numeric values are median-imputed and standardized; categorical fields are
 most-frequent-imputed and one-hot encoded. Each dataset's transformer is fit
@@ -91,8 +96,8 @@ deviation across seeds rather than selecting the best seed.
 
 ## Interpretation limits
 
-These are flow-feature classification experiments, not packet inspection or
-live-network detection. Wireshark and Packet Tracer are not needed unless the
-research question is explicitly changed to packet capture or network
-emulation. Do not interpret aggregate metrics as evidence of deployment
-readiness, security, privacy, or performance on an unseen network.
+These are offline packet-feature classification experiments, not live-network
+detection. The PCAP extractor processes captured packets but does not emulate
+or transmit traffic; Wireshark and Packet Tracer are not required. Do not
+interpret aggregate metrics as evidence of deployment readiness, security,
+privacy, or performance on an unseen network.

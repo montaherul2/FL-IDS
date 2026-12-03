@@ -38,28 +38,45 @@ network intrusion detection.
 
 ## Real-data workflow
 
-1. Obtain data from authorized sources and preserve the publisher's original
-   files. The repository does not embed credentials or assume direct-download
-   URLs.
-2. Put each extracted dataset under its configured path (defaults:
-   `data/raw/ciciot2023` and `data/raw/edge_iiotset`), or override the paths.
-3. Run a dry run and audit before training:
+The original CSV schemas are not treated as compatible for cross-dataset
+FedAvg. Use the same packet extractor on both publishers' PCAP captures:
+
+1. Obtain the PCAP releases from authorized sources and extract them while
+   preserving the publishers' benign/attack directory names. CICIoT2023 access
+   is through UNB; Edge-IIoTset access is through IEEE DataPort. The repository
+   does not embed credentials or assume direct-download URLs.
+2. Extract a shared packet-level schema. For a small pipeline check, add
+   `--max-packets-per-capture 1000`; this is deliberately marked incomplete and
+   the research audit will refuse it. Omit that option for a full extraction:
 
    ```powershell
-   python scripts/run_experiments.py --config configs/research.yaml --dry-run
-   python scripts/run_experiments.py --config configs/research.yaml --stage audit
+   python scripts/extract_pcaps.py --config configs/research_pcap.yaml `
+     --ciciot-root data/raw/ciciot2023/PCAP `
+     --edge-root data/raw/edge_iiotset `
+     --output-dir data/derived/pcap
    ```
 
-4. Review the label report and candidate features. Consult the dataset
-   publications; only then set
-   `data.confirmed_shared_features` in `configs/research.yaml`. Do not choose
-   features based on test results or fill absent features with zero.
-5. Estimate the workload and run the complete workflow:
+3. Audit the complete extraction before preparation or training:
 
    ```powershell
-   python scripts/run_experiments.py --config configs/research.yaml --dry-run
-   python scripts/run_experiments.py --config configs/research.yaml --stage all
+   python scripts/run_experiments.py --config configs/research_pcap.yaml --stage audit
    ```
+
+   The audit verifies the extraction manifests, shared schema, and labels.
+   Then inspect `results/reports/dataset_profile.md` and the manifests in
+   `data/derived/pcap/`. Do not proceed if a dataset is missing, a capture
+   label is unknown, or the audit fails.
+4. Check available disk and RAM before running:
+
+   ```powershell
+   python scripts/run_experiments.py --config configs/research_pcap.yaml --dry-run
+   python scripts/run_experiments.py --config configs/research_pcap.yaml --stage all
+   ```
+
+   PCAP extraction itself is streamed, but the current training preparation
+   loads the derived dataset into memory. A full capture set may exceed a
+   Colab runtime's RAM or disk; do not treat a bounded pilot as a full-dataset
+   result.
 
    To override a path without editing YAML:
 
@@ -76,20 +93,21 @@ runtime has enough RAM. Explicit row sampling is available for development
 only, is recorded in artifacts, and must not be used as an unreported
 full-dataset experiment.
 
-Download CICIoT2023 from the [official UNB dataset page](https://www.unb.ca/cic/datasets/iotdataset-2023.html)
-and Edge-IIoTset from its [IEEE DataPort record](https://ieee-dataport.org/documents/edge-iiotset-new-comprehensive-realistic-cyber-security-dataset-iot-and-iiot-applications),
-then place the extracted CSV files in the Drive folders described in the
-Colab notebook. Both pages link to the publisher's dataset access route; the
-DataPort record requires sign-in to access files. It lists CC BY 4.0 and
+The [official CICIoT2023 page](https://www.unb.ca/cic/datasets/iotdataset-2023.html)
+describes its original PCAP directory and links the dataset download portal.
+The [Edge-IIoTset IEEE DataPort record](https://ieee-dataport.org/documents/edge-iiotset-new-comprehensive-realistic-cyber-security-dataset-iot-and-iiot-applications)
+lists PCAP files and requires sign-in to access files. It lists CC BY 4.0 and
 states that academic research use is free. The record also links the author's
-Kaggle listing for updates, but its license metadata differs; verify the
-terms for the exact copy you use. See [dataset acquisition and audit](docs/DATASET_AUDIT.md)
-for provenance and compatibility requirements.
+Kaggle listing for updates, but its license metadata differs; verify the terms
+for the exact copy you use. See [dataset acquisition and audit](docs/DATASET_AUDIT.md)
+for provenance, labels, and the extraction schema.
 
-The CICIoT2023 CSV files in this release use class-specific parent folders
-instead of an in-file label column. The configured loader maps `Benign_Final`
-to benign and the explicitly listed attack folders to attack; unknown folder
-labels are not silently treated as attacks.
+The PCAP extractor maps the nearest matching directory to a binary label using
+explicit dataset rules; unknown or ambiguous labels fail rather than being
+silently treated as attacks. The `configs/research_pcap.yaml` workflow derives
+both datasets' features from PCAPs with the same extractor. The original CSV
+workflow remains useful for per-dataset baselines, but is not assumed to be
+cross-dataset compatible.
 
 ## Runtime and recovery
 

@@ -68,6 +68,7 @@ datasets:
       - ransomware
       - xss
       - backdoor
+      - attack traffic
       - vulnerability_scanner
       - fingerprinting
       - port_scanning

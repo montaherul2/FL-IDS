@@ -32,6 +32,23 @@ DATASET_SOURCES = {
 # Mappings are deliberately limited to exact names or widely used aliases with
 # matching definitions. Similar-looking counters are not treated as equivalent.
 CANONICAL_ALIASES: dict[str, tuple[str, ...]] = {
+    "frame_length_bytes": ("frame_length_bytes",),
+    "ip_packet_length_bytes": ("ip_packet_length_bytes",),
+    "ip_protocol_number": ("ip_protocol_number",),
+    "ip_ttl": ("ip_ttl",),
+    "transport_payload_length_bytes": ("transport_payload_length_bytes",),
+    "inter_arrival_seconds": ("inter_arrival_seconds",),
+    "is_tcp": ("is_tcp",),
+    "is_udp": ("is_udp",),
+    "is_icmp": ("is_icmp",),
+    "tcp_flag_fin": ("tcp_flag_fin",),
+    "tcp_flag_syn": ("tcp_flag_syn",),
+    "tcp_flag_rst": ("tcp_flag_rst",),
+    "tcp_flag_psh": ("tcp_flag_psh",),
+    "tcp_flag_ack": ("tcp_flag_ack",),
+    "tcp_flag_urg": ("tcp_flag_urg",),
+    "tcp_flag_ece": ("tcp_flag_ece",),
+    "tcp_flag_cwr": ("tcp_flag_cwr",),
     "flow_duration": ("flow_duration", "flow duration"),
     "header_length": ("header_length", "header length"),
     "protocol_type": ("protocol_type", "protocol type"),
@@ -710,6 +727,36 @@ def audit_datasets(
         if not path.is_absolute():
             path = root / path
         try:
+            if config["data"].get("require_complete_pcap_extraction", False):
+                manifest_path = path / "extraction_manifest.json"
+                if not manifest_path.is_file():
+                    raise DatasetError(
+                        f"PCAP extraction manifest is missing: {manifest_path}. "
+                        "Run scripts/extract_pcaps.py before auditing."
+                    )
+                extraction = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if extraction.get("dataset") != dataset:
+                    raise DatasetError(
+                        f"PCAP extraction manifest at {manifest_path} belongs to "
+                        f"{extraction.get('dataset')!r}, not {dataset!r}."
+                    )
+                if extraction.get("limited_extraction", True):
+                    raise DatasetError(
+                        f"{dataset} has a bounded PCAP extraction. Re-run "
+                        "scripts/extract_pcaps.py without --max-packets-per-capture "
+                        "before research training."
+                    )
+                if extraction.get("feature_columns") != config["data"].get(
+                    "confirmed_shared_features", []
+                ):
+                    raise DatasetError(
+                        f"{dataset} extracted feature schema does not match the "
+                        "confirmed PCAP feature list in the config."
+                    )
+                if int(extraction.get("total_packets", 0)) < 1:
+                    raise DatasetError(
+                        f"{dataset} PCAP extraction manifest reports no packets."
+                    )
             profiles[dataset] = profile_dataset(
                 dataset, path,
                 chunk_size=int(config["data"]["chunk_size"]),

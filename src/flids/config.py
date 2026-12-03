@@ -10,14 +10,40 @@ class ConfigurationError(ValueError):
     """Raised when an experiment configuration is invalid."""
 
 
-def load_config(path: str | Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
-    config_path = Path(path)
+def _merge_config(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key, value in overrides.items():
+        if isinstance(merged.get(key), dict) and isinstance(value, dict):
+            merged[key] = _merge_config(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _read_config(path: Path, ancestry: tuple[Path, ...] = ()) -> dict[str, Any]:
+    config_path = path.resolve()
+    if config_path in ancestry:
+        chain = " -> ".join(str(item) for item in (*ancestry, config_path))
+        raise ConfigurationError(f"Configuration inheritance cycle: {chain}")
     if not config_path.is_file():
         raise FileNotFoundError(f"Configuration file not found: {config_path}")
     with config_path.open("r", encoding="utf-8") as handle:
-        config = yaml.safe_load(handle)
-    if not isinstance(config, dict):
+        overlay = yaml.safe_load(handle)
+    if not isinstance(overlay, dict):
         raise ConfigurationError("The YAML configuration root must be a mapping.")
+    base_name = overlay.pop("extends", None)
+    if base_name is None:
+        return overlay
+    base_path = Path(base_name)
+    if not base_path.is_absolute():
+        base_path = config_path.parent / base_path
+    base = _read_config(base_path, (*ancestry, config_path))
+    return _merge_config(base, overlay)
+
+
+def load_config(path: str | Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    config_path = Path(path)
+    config = _read_config(config_path)
     spec_name = config["datasets"].get("spec_file")
     if spec_name:
         spec_path = Path(spec_name)

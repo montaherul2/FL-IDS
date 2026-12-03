@@ -1,0 +1,33 @@
+extends: research.yaml
+
+project:
+  name: FL-IDS-Cross-Dataset-PCAP
+
+datasets:
+  entries:
+    ciciot2023:
+      path: data/derived/pcap/ciciot2023
+    edge_iiotset:
+      path: data/derived/pcap/edge_iiotset
+
+data:
+  require_complete_pcap_extraction: true
+  confirmed_shared_features:
+    - frame_length_bytes
+    - ip_packet_length_bytes
+    - ip_protocol_number
+    - ip_ttl
+    - transport_payload_length_bytes
+    - inter_arrival_seconds
+    - is_tcp
+    - is_udp
+    - is_icmp
+    - tcp_flag_fin
+    - tcp_flag_syn
+    - tcp_flag_rst
+    - tcp_flag_psh
+    - tcp_flag_ack
+    - tcp_flag_urg
+    - tcp_flag_ece
+    - tcp_flag_cwr
+  remove_duplicates: false

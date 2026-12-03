@@ -15,6 +15,7 @@ dependencies = [
   "psutil==7.2.2",
   "pyarrow==21.0.0",
   "PyYAML==6.0.3",
+  "scapy==2.6.1",
   "scikit-learn==1.7.2",
   "seaborn==0.13.2",
   "torch==2.8.0",
