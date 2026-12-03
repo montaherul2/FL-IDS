@@ -2,15 +2,15 @@
 
 Published copies for the FL-IDS paper: each dataset has `raw/` (as
 downloaded) and `processed/` (train/val/test splits, stratified 70/10/20,
-seed 42, built with the scripts in `scripts/`). DIAD 2024 is NOT here yet
-— its download is incomplete (~91 of 132 flow CSVs still missing); it
-will be added as a third dataset folder once complete.
+seed 42, built with the scripts in `scripts/`). DIAD 2024 is here as a
+third dataset folder (Flow effectively complete; raw files are
+pointers — see its README).
 
 | Dataset | Rows (processed total) | Raw in repo | Processed |
 | --- | --- | --- | --- |
 | [datasense-2025](datasense-2025/README.md) | 227,191 (1sec window) | Yes — all 20 archives | train/val/test.parquet |
 | [ciciot2023](ciciot2023/README.md) | 300,000 (1% mirror sample) | No — HF mirror pointer | train/val/test.parquet |
-| diad-2024 | — | Not yet | Not yet |
+| [diad-2024](diad-2024/README.md) | 300,000 (Flow sample) | No — raw pointer (16.7 GB) | train/val/test.parquet |
 
 ## Rules that apply to every dataset here
 
