@@ -63,3 +63,61 @@ Configuration, device validation, audit, stage status, checkpoints, raw
 metrics, and reports are written under `results/raw/<run-id>/`. Review
 `failed_experiments.json`; failed experiments are never counted as completed
 results. The report aggregates only successful run artifacts.
+
+## Per-dataset paper benchmark (recommended)
+
+The three processed datasets share **no** feature columns (CICIoT2023 uses
+short names, DIAD uses CICFlowMeter long names, DataSense uses window
+aggregates). A single model across all three is therefore not trainable from
+these inputs. Instead, benchmark each dataset independently under the same
+protocol using `feature_mode: native`, which trains on each dataset's own
+mostly-numeric columns and drops identifiers and list-like non-numeric fields.
+
+`configs/paper.yaml` defines this protocol: 4 clients, IID + Dirichlet (0.5),
+FedAvg + FedProx, 20 rounds, 2 local epochs, 40 centralized epochs, MLP
+[128, 64], seeds [42, 123, 2026]. The dataset is overridden to exactly one per
+run (`<prefix>-<dataset>` run ids) because a multi-dataset run requires a
+shared feature space.
+
+```powershell
+# Full paper run (writes paper/ assets; ~3-5 h on 4-CPU CPU-only machine)
+python scripts/run_paper.py --config configs/paper.yaml --run-id-prefix paper
+
+# Quick end-to-end validation on real data (1 seed, 2 rounds)
+python scripts/run_paper.py --quick --run-id-prefix smoke
+
+# Re-aggregate existing runs without retraining
+python scripts/run_paper.py --no-run --run-id-prefix paper
+```
+
+Outputs under `paper/`: `results/all_metrics.csv`,
+`results/summary_mean_std.csv`, `tables/main_results.{md,tex}`,
+`figures/*.png`, `PAPER_DRAFT.md`, and `run_manifest.json`. The draft is an
+auto-generated skeleton: complete the TODO citations/claims and review every
+number before submission.
+
+Threats to validity to keep in the paper: DIAD-2024 shares the UNB testbed and
+device/attack families with CICIoT2023 (not an independent third domain); the
+frozen splits are random-row, not time/session splits (temporal leakage
+possible); clients are simulated on one machine; no DP/secure aggregation; no
+cross-dataset model is trained.
+
+## Kaggle: fully cloud, one command
+
+`scripts/kaggle_run.py` is the single cloud entrypoint. It checks/installs
+missing dependencies, fetches Git LFS data when needed, runs the synthetic
+smoke test (`configs/smoke.yaml`), runs the full paper benchmark, then writes a
+portable zip. No local training is required.
+
+```powershell
+python scripts/kaggle_run.py                 # smoke + full + package
+python scripts/kaggle_run.py --smoke-only    # cloud smoke test only
+python scripts/kaggle_run.py --quick         # 1 seed / short run
+```
+
+`notebooks/FL_IDS_Kaggle.ipynb` is a minimal Run All notebook that obtains the
+repo (clone or uploaded Kaggle input) and calls this script. On Kaggle the
+outputs are `/kaggle/working/paper`, `/kaggle/working/flids-results`, and
+`/kaggle/working/flids_paper_outputs.zip` (large checkpoints/prepared arrays are
+excluded from the zip). Enable **Internet** in the notebook sidebar for clone +
+LFS and use a GPU accelerator for speed.

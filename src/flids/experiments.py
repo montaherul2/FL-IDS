@@ -66,6 +66,7 @@ def _dataset_inputs(config: dict[str, Any]) -> list[dict[str, Any]]:
             "label_from_parent_directory": entry.get(
                 "label_from_parent_directory", False
             ),
+            "feature_mode": entry.get("feature_mode", "canonical"),
         })
     return items
 

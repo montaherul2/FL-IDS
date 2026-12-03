@@ -79,3 +79,9 @@ def validate_config(config: dict[str, Any]) -> None:
         raise ConfigurationError("training.batch_size must be positive.")
     if config["classification"]["unknown_label_policy"] not in {"error", "drop"}:
         raise ConfigurationError("unknown_label_policy must be 'error' or 'drop'.")
+    for name, entry in config["datasets"].get("entries", {}).items():
+        mode = entry.get("feature_mode", "canonical")
+        if mode not in {"canonical", "native"}:
+            raise ConfigurationError(
+                f"datasets.entries.{name}.feature_mode must be 'canonical' or 'native'."
+            )

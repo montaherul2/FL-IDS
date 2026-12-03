@@ -318,6 +318,48 @@ def _mapped_numeric_label(value: str, numeric_map: dict[str, int]) -> int | None
     return None
 
 
+def _native_feature_frame(
+    frame: pd.DataFrame,
+    label_column: str,
+) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
+    """Use each dataset's own numeric columns instead of a shared schema.
+
+    This is for per-dataset benchmarks where no cross-dataset model is trained.
+    Only mostly-numeric columns are kept; target-derived columns and obvious
+    identifiers are excluded. Non-numeric list-like columns (for example
+    DataSense IP/MAC/port string lists) are reported but not used.
+    """
+    features = pd.DataFrame(index=frame.index)
+    report: list[dict[str, Any]] = []
+    label_key = normalize_name(label_column)
+    for source in frame.columns:
+        key = normalize_name(source)
+        if key == label_key or key in _TARGET_NAMES or _is_identifier(source):
+            report.append({
+                "source": str(source), "canonical": str(source), "rule": "native",
+                "status": "excluded", "reason": "target-derived or identifier-like column",
+            })
+            continue
+        values = frame[source]
+        non_null = int(values.notna().sum())
+        if non_null == 0:
+            continue
+        numeric = pd.to_numeric(values, errors="coerce")
+        numeric_non_null = int(numeric.notna().sum())
+        if numeric_non_null >= max(1, int(0.9 * non_null)):
+            features[str(source)] = numeric
+            report.append({
+                "source": str(source), "canonical": str(source), "rule": "native",
+                "dtype": "numeric", "status": "mapped",
+            })
+        else:
+            report.append({
+                "source": str(source), "canonical": str(source), "rule": "native",
+                "status": "excluded", "reason": "non-numeric column in native mode",
+            })
+    return features, report
+
+
 def canonicalize_frame(
     frame: pd.DataFrame,
     dataset: str,
@@ -325,16 +367,35 @@ def canonicalize_frame(
     numeric_label_map: dict[str, int] | None = None,
     label_rules: dict[str, list[str]] | None = None,
     label_from_parent_directory: bool = False,
+    feature_mode: str = "canonical",
 ) -> tuple[pd.DataFrame, pd.Series, dict[str, Any]]:
+    if feature_mode not in {"canonical", "native"}:
+        raise DatasetError(
+            f"Unknown feature_mode {feature_mode!r}; expected 'canonical' or 'native'."
+        )
     label_column = _resolve_label_column(
         list(frame.columns), label_candidates, label_from_parent_directory
     )
     target, label_report = map_binary_labels(
         frame[label_column], dataset, numeric_label_map, label_rules
     )
+    if feature_mode == "native":
+        features, report = _native_feature_frame(frame, label_column)
+        if not len(features.columns):
+            raise DatasetError(
+                f"No numeric native features found for dataset {dataset}."
+            )
+        return features, target, {
+            "dataset": dataset,
+            "feature_mode": "native",
+            "label_column": label_column,
+            "label_report": label_report,
+            "feature_mapping": report,
+            "feature_names": list(features.columns),
+        }
     mapping = _column_mapping(list(frame.columns))
     features = pd.DataFrame(index=frame.index)
-    report: list[dict[str, Any]] = []
+    report = []
     for canonical, (source, rule) in mapping.items():
         if normalize_name(source) in _TARGET_NAMES or _is_identifier(source):
             report.append({
@@ -360,6 +421,7 @@ def canonicalize_frame(
         raise DatasetError(f"No documented canonical features found for dataset {dataset}.")
     return features, target, {
         "dataset": dataset,
+        "feature_mode": "canonical",
         "label_column": label_column,
         "label_report": label_report,
         "feature_mapping": report,
