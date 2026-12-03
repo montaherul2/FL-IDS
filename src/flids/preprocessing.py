@@ -13,7 +13,7 @@ from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from flids.data import DatasetError, canonicalize_frame, load_dataset_frame
+from flids.data import DatasetError, canonicalize_frame, discover_files, load_dataset_frame
 
 
 @dataclass
@@ -106,6 +106,122 @@ def _build_transformer(X_train: pd.DataFrame) -> tuple[Pipeline, list[str], list
     return pipeline, numeric, categorical
 
 
+def _detect_frozen_splits(path: str | Path) -> dict[str, Path] | None:
+    """Return pre-split train/validation/test files if the directory holds them.
+
+    The repository ships frozen, stratified 70/10/20 splits per dataset
+    (datasets/<name>/processed/train|validation|test.parquet). Those files
+    are the held-out test definition: concatenating them and re-splitting
+    would mix test rows back into training. A complete frozen set is used
+    verbatim; a partial set falls through to the normal re-split path.
+    """
+    try:
+        files = discover_files(path)
+    except (FileNotFoundError, DatasetError):
+        return None
+    by_stem = {file.stem.lower(): file for file in files}
+    if {"train", "validation", "test"} <= set(by_stem):
+        return {
+            "train": by_stem["train"],
+            "validation": by_stem["validation"],
+            "test": by_stem["test"],
+        }
+    if {"train", "val", "test"} <= set(by_stem):
+        return {
+            "train": by_stem["train"],
+            "validation": by_stem["val"],
+            "test": by_stem["test"],
+        }
+    return None
+
+
+def _load_frozen_splits(
+    dataset: str,
+    frozen: dict[str, Path],
+    config: dict[str, Any],
+    label_candidates: list[str] | None,
+    numeric_label_map: dict[str, int] | None,
+    label_rules: dict[str, list[str]] | None,
+) -> dict[str, Any]:
+    """Load a frozen train/validation/test set without re-splitting it."""
+    frames: dict[str, dict[str, Any]] = {}
+    input_reports: list[dict[str, Any]] = []
+    total_unknown = 0
+    total_duplicates = 0
+    label_mapping: dict[str, Any] | None = None
+    for split in ("train", "validation", "test"):
+        frame, input_report = load_dataset_frame(frozen[split])
+        input_reports.append(input_report)
+        features, target, mapping_report = canonicalize_frame(
+            frame.drop(columns=["_source_file"], errors="ignore"),
+            dataset,
+            label_candidates=label_candidates,
+            numeric_label_map=numeric_label_map,
+            label_rules=label_rules,
+        )
+        if label_mapping is None:
+            label_mapping = mapping_report
+        unknown_rows = target.isna().to_numpy()
+        unknown_count = int(unknown_rows.sum())
+        policy = config["classification"]["unknown_label_policy"]
+        if unknown_count and policy == "error":
+            raise DatasetError(
+                f"{dataset} has {unknown_count} unknown labels in its {split} "
+                f"split; review mappings before training: "
+                f"{mapping_report['label_report']['unknown_label_counts']}"
+            )
+        total_unknown += unknown_count
+        keep = ~unknown_rows
+        features = features.loc[keep].reset_index(drop=True)
+        labels = target.loc[keep].astype(int).to_numpy()
+        features = features.replace([np.inf, -np.inf], np.nan)
+        before_duplicates = len(features)
+        if config["data"].get("remove_duplicates", True):
+            duplicated = features.assign(_target=labels).duplicated()
+            keep = ~duplicated.to_numpy()
+            features = features.loc[keep].reset_index(drop=True)
+            labels = labels[keep]
+        total_duplicates += before_duplicates - len(features)
+        frames[split] = {
+            "frame": features,
+            "labels": labels,
+        }
+    split_sizes = {split: len(frames[split]["frame"]) for split in ("train", "validation", "test")}
+    return {
+        "name": dataset,
+        "train": frames["train"]["frame"],
+        "validation": frames["validation"]["frame"],
+        "test": frames["test"]["frame"],
+        "y_train": frames["train"]["labels"],
+        "y_validation": frames["validation"]["labels"],
+        "y_test": frames["test"]["labels"],
+        "source_train": np.full(split_sizes["train"], dataset, dtype=object),
+        "source_validation": np.full(split_sizes["validation"], dataset, dtype=object),
+        "source_test": np.full(split_sizes["test"], dataset, dtype=object),
+        "report": {
+            "dataset": dataset,
+            "source": {
+                "files": [str(f) for r in input_reports for f in r["files"]],
+                "input_rows": sum(r["input_rows"] for r in input_reports),
+                "loaded_rows": sum(r["loaded_rows"] for r in input_reports),
+                "explicit_sample_rows": None,
+                "sampling_applied": False,
+                "fingerprint": [fp for r in input_reports for fp in r["fingerprint"]],
+            },
+            "label_mapping": label_mapping,
+            "unknown_rows_dropped": total_unknown,
+            "duplicate_rows_removed": total_duplicates,
+            "split_method": "frozen-repo-split",
+            "frozen_split_files": {split: str(frozen[split].name) for split in ("train", "validation", "test")},
+            "split_sizes": split_sizes,
+            "split_class_counts": {
+                split: {str(label): int(np.sum(frames[split]["labels"] == label)) for label in (0, 1)}
+                for split in ("train", "validation", "test")
+            },
+        },
+    }
+
+
 def _load_and_split(
     dataset: str,
     path: str | Path,
@@ -116,6 +232,11 @@ def _load_and_split(
     label_rules: dict[str, list[str]] | None,
     label_from_parent_directory: bool,
 ) -> dict[str, Any]:
+    frozen = _detect_frozen_splits(path)
+    if frozen is not None:
+        return _load_frozen_splits(
+            dataset, frozen, config, label_candidates, numeric_label_map, label_rules
+        )
     frame, input_report = load_dataset_frame(
         path,
         int(config["data"]["chunk_size"]),

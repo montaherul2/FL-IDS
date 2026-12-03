@@ -11,8 +11,21 @@ a verified novelty claim.
 
 ## Data and labels
 
-The configured sources are CICIoT2023 and Edge-IIoTset. Dataset-specific label
-candidates, benign values, attack values, and numeric labels are stored in
+The configured sources are the trio CICIoT2023, CIC IoT-DIAD 2024 and
+DataSense (all enabled; ONE person runs all three in ONE federated
+run, dataset_based partition, 3 clients). Edge-IIoTset is a backup /
+unseen-domain test only, not a trio member. Data-source priority is
+website first, GitHub fallback (see `source_priority` in
+configs/research.yaml): the official website is tried first, but
+direct download from Kaggle/Colab/a VM usually fails for the CIC
+browse pages, so in practice the repo's processed splits are what
+runs. DataSense is enabled but the 3-way shared-feature intersection
+is EMPTY (measured from the real splits — raw and canonical
+intersections are both 0; see docs/DATASET_AUDIT.md), so the
+compatibility gate refuses the 3-dataset run until the harmonisation
+decision is made. The 2-dataset CICIoT2023+DIAD run works today with
+5 shared features. Dataset-specific label candidates, benign values,
+attack values, and numeric labels are stored in
 `configs/datasets.yaml` and merged into the research configuration. Unknown
 labels cause an error by default. A mapping report records the resolved source
 label and counts. Check those mappings against the dataset release before
@@ -21,6 +34,13 @@ CICIoT2023 CSV layout used here has class-specific parent directories instead
 of an in-file label column. Its parent directory is used as the source label,
 with `Benign_Final` mapped to benign and explicitly configured attack classes
 mapped to attack.
+
+DIAD label warning: the raw DIAD CSVs' `Label` column is literally
+`NeedManualLabel` in every row, so it carries no label information at
+all; DIAD labels come from filenames. The processed splits in this repo
+already carry the filename-derived harmonized `label`, and the config
+lists `label` first for that reason. Never read a DIAD `Label` column
+as a label, and never let a loader fall back to it silently.
 
 The pipeline uses explicitly mapped canonical features, removes known
 identifier-like fields, rejects missing canonical feature definitions, and
@@ -32,10 +52,14 @@ equivalence.
 ## Splits and preprocessing
 
 For each dataset and seed, the default proportions are 70% train, 10%
-validation, and 20% test. If the source files provide at least three groups,
-the implementation attempts a source-file group split and verifies that all
-splits contain both labels; otherwise it uses a stratified random-row split.
-The actual method and class counts are saved. Duplicate feature/label rows
+validation, and 20% test. The splits shipped in this repo
+(`datasets/<name>/processed/train|validation|test.parquet`) are frozen
+stratified 70/10/20 splits and are loaded verbatim: the loader detects
+them and does not re-split, so the held-out test set stays held out.
+If the source files provide at least three groups, the implementation
+attempts a source-file group split and verifies that all splits contain
+both labels; otherwise it uses a stratified random-row split. The actual
+method and class counts are saved. Duplicate feature/label rows
 are removed before splitting by default.
 
 Numeric values are median-imputed and standardized; categorical fields are

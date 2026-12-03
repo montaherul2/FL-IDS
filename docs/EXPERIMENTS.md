@@ -3,8 +3,12 @@
 ## Core comparison
 
 The default `configs/research.yaml` defines three deterministic seeds
-(`42`, `123`, `2026`), four simulated clients, and 20 federated rounds with
-two local epochs per round. It enables centralized and independent-local
+(`42`, `123`, `2026`), three simulated clients (one per trio dataset:
+CICIoT2023, DIAD 2024 and DataSense — ONE person, ONE run), and 20 federated rounds with
+two local epochs per round. NOTE: the 3-dataset run is currently
+refused by the compatibility gate because the 3-way shared-feature
+intersection is EMPTY (see docs/DATASET_AUDIT.md); the 2-dataset
+CICIoT2023+DIAD run works today with 5 shared features. It enables centralized and independent-local
 baselines, IID FedAvg, Dirichlet FedAvg, Dirichlet FedProx, and a
 dataset-based partition when both datasets are available.
 

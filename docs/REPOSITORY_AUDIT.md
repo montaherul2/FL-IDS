@@ -2,14 +2,15 @@
 
 ## Scope and branch state
 
-This audit records the checkout as inspected on branch
-`research/colab-fl-ids-study`. The checkout was clean before implementation.
-Despite the request describing an empty project folder, this branch is based
-on the existing repository and contains its demo, dataset artifacts, notebooks,
-paper references, and scripts. The new framework will therefore live in a
-separate `src/flids/` package and new `configs/`/`docs/` paths. Existing files
-will be retained unless a directly related top-level entry point or document
-must be updated.
+This audit records the checkout as inspected on `main` (the framework was
+merged from branch `research/colab-fl-ids-study` via PR #1, PR #2 and
+PR #4).
+The checkout was clean before implementation. Despite the request describing
+an empty project folder, this branch is based on the existing repository and
+contains its demo, dataset artifacts, notebooks, paper references, and
+scripts. The new framework therefore lives in a separate `src/flids/`
+package and new `configs/`/`docs/` paths. Existing files are retained unless
+a directly related top-level entry point or document must be updated.
 
 ## Existing architecture
 
@@ -24,8 +25,13 @@ must be updated.
   helpers.
 - `scripts/`: dataset-specific split builders; no experiment runner.
 - `notebooks/`: three dataset profiling notebooks.
-- `datasets/`: tracked processed CICIoT2023 and DataSense files, raw DataSense
-  archives, and dataset notes. DIAD is incomplete; Edge-IIoTset is not staged.
+- `datasets/`: tracked processed splits for CICIoT2023, DIAD 2024 and
+  DataSense (Parquet train/val/test), raw DataSense archives, and dataset
+  notes. DIAD Flow is verified complete (127/132 CSVs, 27,809,999 rows;
+  only the 5 broken TCP_Flood server copies are missing). The 3-way
+  shared-feature intersection is EMPTY (measured from the real splits);
+  the 2-dataset CICIoT2023+DIAD run works with 5 shared features.
+  Edge-IIoTset is not staged; it is a backup / unseen-domain test only.
 - `papers/`: literature PDFs and download/read logs.
 - Root configuration and dependency list: `config.yaml`, `requirements.txt`.
 
@@ -59,9 +65,12 @@ time.
 - Existing Fed training has no resumable checkpoints, mixed precision,
   resource telemetry, batch retry record, or experiment registry.
 - The repository's staged CICIoT2023 data is an explicitly documented
-  unofficial Hugging Face mirror. Edge-IIoTset is not present, and DIAD is
-  incomplete. Dataset-specific experiments must not be reported as completed
-  until verified inputs are available.
+  unofficial Hugging Face mirror. Edge-IIoTset is not present (backup
+  only). DIAD Flow is verified complete; its raw CSVs' `Label` column is
+  literally `NeedManualLabel` in every row, so DIAD labels must come from
+  filenames — the framework's processed splits already carry the
+  filename-derived harmonized `label`. Dataset-specific experiments must
+  not be reported as completed until verified inputs are available.
 - The pinned runtime environment and notebook execution have not yet been
   validated.
 

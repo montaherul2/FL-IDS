@@ -17,24 +17,48 @@ environment:
 
 datasets:
   spec_file: datasets.yaml
-  enabled: [ciciot2023, edge_iiotset]
-  optional: [iot_diad2024]
+  # ONE person runs all three datasets in ONE federated run (3
+  # dataset-clients, dataset_based partition). No splitting the work
+  # among members.
+  # Data-source priority: (1) WEBSITE first, (2) GitHub fallback.
+  #   1. website — the official source in each entry's `source` (and
+  #      `download_url` in datasets.yaml where a verified direct URL
+  #      exists: only the CICIoT2023 Hugging Face mirror). Direct
+  #      download from Kaggle/Colab/a VM usually FAILS for the CIC
+  #      browse pages (403 / registration wall on fresh sessions), so
+  #      in practice the fallback below is what runs on Kaggle. The
+  #      website option stays first for correctness/reproducibility
+  #      and for the manual route: download in your own Chrome from
+  #      the CIC browse pages, upload to the Google Drive folder
+  #      'hi', stage from Drive (header + row count verified).
+  #   2. github_splits — the processed splits already in this repo
+  #      (each entry's `path`). This is the default that actually runs.
+  source_priority: [website, github_splits]
+  enabled: [ciciot2023, iot_diad2024, datasense-2025]
+  optional: [edge_iiotset]
   entries:
     ciciot2023:
-      path: data/raw/ciciot2023
+      # Frozen processed splits shipped in the repo (train/val/test Parquet).
+      # Label column / label rules come from datasets.yaml (single source).
+      path: datasets/ciciot2023/processed
       source: https://www.unb.ca/cic/datasets/iotdataset-2023.html
-      label_columns: [Label, label, Attack_label, class]
-      numeric_label_map: {"0": 0, "1": 1}
+    iot_diad2024:
+      path: datasets/diad-2024/processed
+      source: https://www.unb.ca/cic/datasets/iot-diad-2024.html
+    datasense-2025:
+      # Enabled (trio member), but see data.confirmed_shared_features:
+      # the 3-way shared-feature intersection is currently EMPTY, so the
+      # compatibility gate refuses the 3-dataset run until the
+      # harmonisation decision is made. Do not work around it by
+      # zero-filling or by dropping DataSense silently.
+      path: datasets/datasense-2025/processed
+      source: https://cicresearch.ca/IOTDataset/Datasense/browse.php
     edge_iiotset:
+      # Backup / unseen-domain test only, NOT a trio member (2022, and
+      # Bilal et al. 2026 already used it in FL). Not in the repo; stage it
+      # locally under this path if needed.
       path: data/raw/edge_iiotset
       source: https://ieee-dataport.org/documents/edge-iiotset-new-comprehensive-realistic-cyber-security-dataset-iot-and-iiot-applications
-      label_columns: [Attack_label, Attack_type, label, class]
-      numeric_label_map: {"0": 0, "1": 1}
-    iot_diad2024:
-      path: data/raw/iot_diad2024
-      source: https://www.unb.ca/cic/datasets/iot-diad-2024.html
-      label_columns: [label, Label, attack, class]
-      numeric_label_map: {"0": 0, "1": 1}
 
 classification:
   benign_label: 0
@@ -51,14 +75,45 @@ data:
   chunk_size: 100000
   correlation_sample_rows: 50000
   minimum_shared_features: 2
+  # Measured 3 Dec 2026 from the REAL processed splits on disk (parquet
+  # headers + the fixed aliases in src/flids/data.py):
+  #   raw column-name intersection, all three datasets: EMPTY (0).
+  #   Even pairwise raw intersections are empty — CICIoT2023 uses short
+  #   names ("flow_duration"), DIAD uses CICFlowMeter long names
+  #   ("Flow Duration"), DataSense uses network_*/log_data-* aggregates.
+  #   canonical-feature intersection, all three: EMPTY (0), because
+  #   DataSense maps 0 canonical features (its 1sec window aggregates
+  #   are not per-flow measurements).
+  #   canonical pairwise CICIoT2023 & DIAD: 6 names, 5 usable —
+  #   [ack_count, fin_count, flow_duration, rst_count, syn_count]
+  #   (urg_count is constant 0 in all 300,000 DIAD processed rows).
+  # So this list is EMPTY on purpose: nothing is shared by all three
+  # datasets yet, and inventing features is forbidden. With this empty,
+  # the compatibility gate REFUSES the 3-dataset run — that is the
+  # honest behavior, not a bug. The 2-dataset CICIoT2023+DIAD run works
+  # today with the 5 features above (override enabled + this list to
+  # run it). What the trio needs before it can train is a
+  # harmonisation decision: whether DataSense window aggregates can be
+  # mapped onto per-flow features (needs documented semantic review),
+  # or a different architecture. That decision belongs to the user.
+  # Re-measure this list after any alias change; do not hand-edit it
+  # without running the loader check.
   confirmed_shared_features: []
   allow_dataset_specific_features: false
+  # group_split applies only when raw files are re-split. The repo's
+  # processed directories hold frozen 70/10/20 splits, which are loaded
+  # verbatim (see preprocessing._detect_frozen_splits).
   group_split: true
   max_rows_per_dataset: null
   explicit_sample_rows: null
 
 clients:
-  num_clients: 4
+  # One client per enabled dataset (dataset-based partition): 3 clients
+  # for the trio (ciciot2023 + iot_diad2024 + datasense-2025), all in
+  # ONE federated run by ONE person. Do not set fewer clients than
+  # enabled datasets: dataset-based partitioning with more clients than
+  # datasets splits one dataset across two clients.
+  num_clients: 3
   dirichlet_alpha: 0.5
   client_fraction: 1.0
   partition_methods: [iid, dirichlet, dataset_based]
