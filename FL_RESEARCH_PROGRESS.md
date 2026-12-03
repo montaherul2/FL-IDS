@@ -21,12 +21,12 @@ truth; the GitHub copy is the same file, pushed after each update.
 Statuses: DONE / IN PROGRESS / FAILED-then-resolved / PENDING /
 BLOCKED (needs the user).
 
-## Status table (updated 3 Dec 14:55 MST / 21:55 UTC)
+## Status table (updated 3 Dec 16:01 MST / 23:01 UTC)
 
 | Step | Status | Evidence |
 |---|---|---|
 | 0. Plan + Decision B | DONE | `FL_RESEARCH_PLAN_2026-12-03.md`; Decision B taken 3 Dec ~13:30 MST |
-| 1. Pilot, 2-dataset, 1 seed (CICIoT2023 + DIAD, 5 features) | IN PROGRESS — re-run in progress | LFS fix WORKED (clone OK, LFS pull verified, pytest 28 passed, audit PASSED on T4, 300k rows/dataset). Train ran 22 min: fedavg 20/20 rounds, best val macro-F1 0.6793 (round 12); then CRASHED in src/flids/federated.py:215 (ValueError: max() empty, convergence check) — no test macro-F1, no metrics saved, no results zip. Fix: session patch + re-run --stage all seed 42 (partials downloaded to Drive "hi" first); repo fix PR being prepared. Training itself worked — only post-training bookkeeping crashed |
+| 1. Pilot, 2-dataset, 1 seed (CICIoT2023 + DIAD, 5 features) | DONE | Patched re-run COMPLETED on Kaggle T4 in 53.2 min (Run ID 20261203T215516Z-32f369f4; stage_train + stage_evaluate completed; failed_experiments.csv EMPTY). Test macro-F1 seed 42, verified from experiment_summary.csv in the sandbox: centralized 0.8439 / 0.5796; fedavg_iid 0.8476 / 0.5729; fedavg_non_iid 0.8422 / 0.5590; fedprox_non_iid 0.8414 / 0.5538; local 0.8416 / 0.5805 and 0.8401 / 0.5724; fedavg_dataset_based 0.4853 / 0.5202; cross-dataset 0.4964 / 0.4937. All outputs staged in sandbox `flids-audit/pilot-results/` (results.zip 12.1 MB, partial zip, 2 notebooks, patch diff — verified on disk). Drive "hi" upload FAILED (tool rejects files), but files reached the sandbox directly via browser downloads — NO user action needed |
 | 2. DataSense mapping + audit validation | DONE | Audit 3 Dec ~13:47 MST: cross_dataset_compatible true, trio confirmed [ack_count, fin_count, rst_count, syn_count]; 21 tests pass; PR #12 |
 | 3. Trio run, 1 seed | PENDING | Waits on pilot (Step 1); runs from PR #12 branch on Kaggle |
 | 4. Trio vs control comparison | PENDING | Waits on Steps 1 + 3 |
@@ -79,24 +79,19 @@ BLOCKED (needs the user).
 
 ## In progress
 
-- Step 1 pilot on Kaggle (see status table). Started 3 Dec ~13:56 MST
-  in the user's signed-in tab (window ff6677d2, device browser).
-  LFS failure ~14:02 MST is RESOLVED (LFS installed, pull verified —
-  real parquet files, pytest 28 passed, smoke test passed, audit
-  PASSED on T4, 300,000 rows scanned per dataset). Train stage then ran
-  22 min: fedavg completed all 20 rounds (val macro-F1 0.6493, 0.6618,
-  0.6648, 0.6555, 0.6594, 0.6647, 0.6678, 0.6693, 0.6728, 0.6683,
-  0.6745, 0.6793 best at round 12, 0.6738, 0.6739, 0.6776, 0.6784,
-  0.6680, 0.6770, 0.6785, 0.6770), then crashed in
-  src/flids/federated.py:215 — ValueError: max() iterable argument is
-  empty, in the convergence check (loop starts at end=patience, so
-  scores[:end-patience] is empty on the first iteration). No test
-  macro-F1, no metrics saved, no results zip. Only partial files exist:
-  stage_prepare.json, stage_train.json (failed), dataset_profile.json/.md.
-  Decision ~14:48 MST (main agent, user asleep — he delegated decisions):
-  patch in the session only + re-run --stage all seed 42, with partials
-  downloaded to Drive "hi" first. Repo fix PR being prepared as its own
-  PR (not merged by the agent). Status: re-run in progress.
+- Step 1 pilot on Kaggle: DONE 3 Dec ~16:00 MST (see status table).
+  Patched re-run completed in 53.2 min (Run ID
+  20261203T215516Z-32f369f4); stage_train + stage_evaluate completed;
+  failed_experiments.csv empty; all outputs verified on disk in the
+  sandbox at `flids-audit/pilot-results/` (results.zip 12.1 MB with
+  tables/reports/figures/raw tree, partial zip 3.5 MB, both notebooks,
+  patch diff). The session patch is byte-identical in effect to PR #14's
+  fix. Kaggle notebook saved as Version #1 (Successful).
+  Drive "hi" upload never worked — but the files reached the sandbox
+  directly through the browser downloads, so the user does NOT need to
+  drag anything into Drive.
+- Step 3 trio run (PR #12 branch): next — starts on Kaggle once the
+  browser tab is confirmed still open/signed in.
 - Backup download of PR #11 + #12 branches into the sandbox: DONE
   3 Dec ~14:02 MST, verified on disk (8 files, 100K).
 - This tracker itself: pushed to GitHub on branch
@@ -197,3 +192,9 @@ BLOCKED (needs the user).
 - 3 Dec ~14:55 MST — PR #14 opened (repo fix for the convergence
   crash, verified, 29 tests pass). Pilot re-run still in progress on
   Kaggle; user asleep.
+- 3 Dec ~16:00 MST — PILOT DONE: patched re-run completed (53.2 min,
+  Run ID 20261203T215516Z-32f369f4, failed_experiments empty). Test
+  macro-F1 seed 42 verified from the files in the sandbox (see status
+  table). All outputs staged in `flids-audit/pilot-results/`. Drive
+  upload never worked — files arrived via browser downloads instead, so
+  no user action needed. Next: trio run (PR #12).
