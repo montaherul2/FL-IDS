@@ -33,6 +33,10 @@ def load_config(path: str | Path, overrides: dict[str, Any] | None = None) -> di
             entry.setdefault("source", spec.get("source"))
             entry.setdefault("label_columns", spec.get("label_candidates", []))
             entry.setdefault("numeric_label_map", spec.get("numeric_label_map", {}))
+            entry.setdefault(
+                "label_from_parent_directory",
+                spec.get("label_from_parent_directory", False),
+            )
             entry["label_rules"] = {
                 "benign_values": spec.get("benign_values", []),
                 "attack_values": spec.get("attack_values", []),

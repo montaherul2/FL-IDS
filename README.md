@@ -86,6 +86,11 @@ Kaggle listing for updates, but its license metadata differs; verify the
 terms for the exact copy you use. See [dataset acquisition and audit](docs/DATASET_AUDIT.md)
 for provenance and compatibility requirements.
 
+The CICIoT2023 CSV files in this release use class-specific parent folders
+instead of an in-file label column. The configured loader maps `Benign_Final`
+to benign and the explicitly listed attack folders to attack; unknown folder
+labels are not silently treated as attacks.
+
 ## Runtime and recovery
 
 At startup the runner reports platform, CPU/RAM/disk, CUDA/GPU details, and

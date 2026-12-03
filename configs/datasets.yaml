@@ -3,8 +3,9 @@ datasets:
     description: CIC IoT Dataset 2023
     source: https://www.unb.ca/cic/datasets/iotdataset-2023.html
     label_candidates: [Label, label, Attack_label, class]
+    label_from_parent_directory: true
     numeric_label_map: {"0": 0, "1": 1}
-    benign_values: [benign, benign traffic, normal, normal traffic, "0"]
+    benign_values: [benign, benign traffic, normal, normal traffic, benign_final, "0"]
     attack_values:
       - ddos
       - dos
@@ -16,6 +17,39 @@ datasets:
       - mirai
       - malware
       - attack
+      - backdoor_malware
+      - browserhijacking
+      - commandinjection
+      - ddos-ack_fragmentation
+      - ddos-http_flood
+      - ddos-icmp_flood
+      - ddos-icmp_fragmentation
+      - ddos-pshack_flood
+      - ddos-rstfinflood
+      - ddos-syn_flood
+      - ddos-slowloris
+      - ddos-synonymousip_flood
+      - ddos-tcp_flood
+      - ddos-udp_flood
+      - ddos-udp_fragmentation
+      - dns_spoofing
+      - dictionarybruteforce
+      - dos-http_flood
+      - dos-syn_flood
+      - dos-tcp_flood
+      - dos-udp_flood
+      - mitm-arpspoofing
+      - mirai-greeth_flood
+      - mirai-greip_flood
+      - mirai-udpplain
+      - recon-hostdiscovery
+      - recon-osscan
+      - recon-pingsweep
+      - recon-portscan
+      - sqlinjection
+      - uploading_attack
+      - vulnerabilityscan
+      - xss
       - "1"
   edge_iiotset:
     description: Edge-IIoTset
