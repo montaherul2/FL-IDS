@@ -27,7 +27,7 @@ datasets:
       numeric_label_map: {"0": 0, "1": 1}
     edge_iiotset:
       path: data/raw/edge_iiotset
-      source: https://doi.org/10.1109/ACCESS.2022.3165809
+      source: https://ieee-dataport.org/documents/edge-iiotset-new-comprehensive-realistic-cyber-security-dataset-iot-and-iiot-applications
       label_columns: [Attack_label, Attack_type, label, class]
       numeric_label_map: {"0": 0, "1": 1}
     iot_diad2024:
