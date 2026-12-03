@@ -8,6 +8,8 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import threading
+import time
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -533,9 +535,32 @@ def profile_dataset(
         raise ValueError("sample_rows_per_file must be positive.")
     files = discover_files(path)
     temp_dir = Path(tempfile.gettempdir())
+    started_at = time.monotonic()
+    progress = {"file_index": 0, "file_name": "starting", "sampled_rows": 0}
+    stop_progress = threading.Event()
+
+    def report_progress() -> None:
+        while not stop_progress.wait(1):
+            elapsed = int(time.monotonic() - started_at)
+            print(
+                f"[audit] {dataset}: file {progress['file_index']}/{len(files)} "
+                f"{progress['file_name']}; {progress['sampled_rows']:,} rows processed; "
+                f"{elapsed}s elapsed",
+                flush=True,
+            )
+
+    print(
+        f"[audit] {dataset}: profiling {len(files)} files "
+        f"(limit={sample_rows_per_file or 'full scan'} rows/file)",
+        flush=True,
+    )
+    progress_thread = threading.Thread(target=report_progress, daemon=True)
+    progress_thread.start()
 
     def frames() -> Iterator[pd.DataFrame]:
-        for file in files:
+        for file_index, file in enumerate(files, start=1):
+            progress["file_index"] = file_index
+            progress["file_name"] = file.name
             read_chunk_size = (
                 chunk_size if sample_rows_per_file is None
                 else min(chunk_size, sample_rows_per_file)
@@ -550,19 +575,29 @@ def profile_dataset(
                 chunk.attrs["source_file"] = file.name
                 if label_from_parent_directory:
                     chunk["_source_label"] = file.parent.name
+                progress["sampled_rows"] += len(chunk)
                 yield chunk
                 file_rows += len(chunk)
                 if sample_rows_per_file is not None and file_rows >= sample_rows_per_file:
                     break
+            print(
+                f"[audit] {dataset}: completed file {file_index}/{len(files)} "
+                f"{file.name} ({file_rows:,} rows sampled)",
+                flush=True,
+            )
 
     # Profile's known label candidates are used in preference order per dataset.
-    (
-        rows, duplicates, labels, dtypes, samples, missing, infinite,
-        file_stats, uniqueness,
-    ) = _hashes_and_duplicates(
-        frames(), temp_dir, label_candidates, label_from_parent_directory,
-        check_duplicates,
-    )
+    try:
+        (
+            rows, duplicates, labels, dtypes, samples, missing, infinite,
+            file_stats, uniqueness,
+        ) = _hashes_and_duplicates(
+            frames(), temp_dir, label_candidates, label_from_parent_directory,
+            check_duplicates,
+        )
+    finally:
+        stop_progress.set()
+        progress_thread.join()
     first_chunk_size = min(chunk_size, 1000)
     if sample_rows_per_file is not None:
         first_chunk_size = min(first_chunk_size, sample_rows_per_file)
@@ -608,9 +643,16 @@ def profile_dataset(
     for file in files:
         record = {"name": file.name, "size_bytes": file.stat().st_size}
         if hash_files:
+            print(f"[audit] {dataset}: hashing {file.name}", flush=True)
             record["sha256"] = _sha256(file)
         file_records.append(record)
 
+    row_action = "sampled" if sample_rows_per_file is not None else "scanned"
+    print(
+        f"[audit] {dataset}: profile complete; {rows:,} rows {row_action} "
+        f"across {len(files)} files",
+        flush=True,
+    )
     return {
         "dataset": dataset,
         "source": DATASET_SOURCES.get(dataset, "user-supplied local dataset"),

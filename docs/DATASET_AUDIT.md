@@ -39,7 +39,8 @@ entire input and can take substantial time. Enable
 `data.audit_exact_duplicate_check: true` for exact row hashes, or
 `data.audit_file_sha256: true` for file hashes only when needed. The audit does
 not prove that matching feature names have matching units, definitions, or
-measurement procedures.
+measurement procedures. It prints per-file completion messages and a flushed
+one-second heartbeat while processing a file.
 
 Check `results/reports/dataset_profile.md`,
 `results/raw/<run-id>/dataset_audit.json`, and
