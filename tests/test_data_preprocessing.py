@@ -159,6 +159,43 @@ def test_dataset_profile_can_skip_expensive_duplicate_check(tmp_path):
     assert result["duplicate_check_performed"] is False
 
 
+def test_dataset_profile_sample_mode_is_explicit_and_bounded(tmp_path):
+    source = tmp_path / "sample.csv"
+    _sample_frame(40).to_csv(source, index=False)
+
+    result = profile_dataset(
+        "synthetic_iot",
+        source,
+        sample_rows_per_file=7,
+        check_duplicates=False,
+        hash_files=False,
+    )
+
+    assert result["rows"] is None
+    assert result["sampled_rows"] == 7
+    assert result["class_distribution_scope"] == "sampled"
+    assert result["files"] == [{"name": "sample.csv", "size_bytes": source.stat().st_size}]
+    assert result["file_hashes_computed"] is False
+
+
+def test_dataset_profile_emits_flushed_file_progress(tmp_path, capsys):
+    source = tmp_path / "sample.csv"
+    _sample_frame(10).to_csv(source, index=False)
+
+    profile_dataset(
+        "synthetic_iot",
+        source,
+        sample_rows_per_file=3,
+        check_duplicates=False,
+        hash_files=False,
+    )
+
+    output = capsys.readouterr().out
+    assert "[audit] synthetic_iot: profiling 1 files" in output
+    assert "completed file 1/1 sample.csv (3 rows sampled)" in output
+    assert "profile complete; 3 rows sampled across 1 files" in output
+
+
 def test_all_observed_ciciot_parent_labels_have_explicit_binary_mappings():
     source_labels = [
         "Benign_Final",

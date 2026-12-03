@@ -30,14 +30,17 @@ python scripts/inspect_datasets.py --config configs/research.yaml
 python scripts/run_experiments.py --config configs/research.yaml --stage audit
 ```
 
-The audit profiles supported CSV/Parquet inputs by chunks, recording input
-fingerprints, row counts, label distributions, missing/infinite/constant
-fields, and candidate feature overlap. Exact duplicate-row hashing is disabled
-by default for the full research audit because it performs an expensive
-per-row SQLite check; enable `data.audit_exact_duplicate_check` only when that
-full check is specifically needed. The report states whether it was run. The
-audit does not prove that
-matching names have matching units, definitions, or measurement procedures.
+The default research audit reads at most 1,000 rows per file to validate
+schemas, label handling, and candidate feature overlap. It reports sampled
+class counts rather than full-dataset counts. Exact duplicate-row hashing and
+full-file SHA-256 hashing are disabled by default; both require reading the
+entire input and can take substantial time. Enable
+`data.audit_sample_rows_per_file: null` for a full row scan,
+`data.audit_exact_duplicate_check: true` for exact row hashes, or
+`data.audit_file_sha256: true` for file hashes only when needed. The audit does
+not prove that matching feature names have matching units, definitions, or
+measurement procedures. It prints per-file completion messages and a flushed
+one-second heartbeat while processing a file.
 
 Check `results/reports/dataset_profile.md`,
 `results/raw/<run-id>/dataset_audit.json`, and

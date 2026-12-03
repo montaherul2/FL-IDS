@@ -8,6 +8,8 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import threading
+import time
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -526,27 +528,80 @@ def profile_dataset(
     label_candidates: list[str] | None = None,
     label_from_parent_directory: bool = False,
     check_duplicates: bool = True,
+    sample_rows_per_file: int | None = None,
+    hash_files: bool = True,
 ) -> dict[str, Any]:
+    if sample_rows_per_file is not None and sample_rows_per_file < 1:
+        raise ValueError("sample_rows_per_file must be positive.")
     files = discover_files(path)
     temp_dir = Path(tempfile.gettempdir())
+    started_at = time.monotonic()
+    progress = {"file_index": 0, "file_name": "starting", "sampled_rows": 0}
+    stop_progress = threading.Event()
+
+    def report_progress() -> None:
+        while not stop_progress.wait(1):
+            elapsed = int(time.monotonic() - started_at)
+            print(
+                f"[audit] {dataset}: file {progress['file_index']}/{len(files)} "
+                f"{progress['file_name']}; {progress['sampled_rows']:,} rows processed; "
+                f"{elapsed}s elapsed",
+                flush=True,
+            )
+
+    print(
+        f"[audit] {dataset}: profiling {len(files)} files "
+        f"(limit={sample_rows_per_file or 'full scan'} rows/file)",
+        flush=True,
+    )
+    progress_thread = threading.Thread(target=report_progress, daemon=True)
+    progress_thread.start()
 
     def frames() -> Iterator[pd.DataFrame]:
-        for file in files:
-            for chunk in iter_table_chunks(file, chunk_size):
+        for file_index, file in enumerate(files, start=1):
+            progress["file_index"] = file_index
+            progress["file_name"] = file.name
+            read_chunk_size = (
+                chunk_size if sample_rows_per_file is None
+                else min(chunk_size, sample_rows_per_file)
+            )
+            file_rows = 0
+            for chunk in iter_table_chunks(file, read_chunk_size):
+                if sample_rows_per_file is not None:
+                    remaining = sample_rows_per_file - file_rows
+                    if remaining <= 0:
+                        break
+                    chunk = chunk.iloc[:remaining]
                 chunk.attrs["source_file"] = file.name
                 if label_from_parent_directory:
                     chunk["_source_label"] = file.parent.name
+                progress["sampled_rows"] += len(chunk)
                 yield chunk
+                file_rows += len(chunk)
+                if sample_rows_per_file is not None and file_rows >= sample_rows_per_file:
+                    break
+            print(
+                f"[audit] {dataset}: completed file {file_index}/{len(files)} "
+                f"{file.name} ({file_rows:,} rows sampled)",
+                flush=True,
+            )
 
     # Profile's known label candidates are used in preference order per dataset.
-    (
-        rows, duplicates, labels, dtypes, samples, missing, infinite,
-        file_stats, uniqueness,
-    ) = _hashes_and_duplicates(
-        frames(), temp_dir, label_candidates, label_from_parent_directory,
-        check_duplicates,
-    )
-    first = next(iter_table_chunks(files[0], min(chunk_size, 1000)))
+    try:
+        (
+            rows, duplicates, labels, dtypes, samples, missing, infinite,
+            file_stats, uniqueness,
+        ) = _hashes_and_duplicates(
+            frames(), temp_dir, label_candidates, label_from_parent_directory,
+            check_duplicates,
+        )
+    finally:
+        stop_progress.set()
+        progress_thread.join()
+    first_chunk_size = min(chunk_size, 1000)
+    if sample_rows_per_file is not None:
+        first_chunk_size = min(first_chunk_size, sample_rows_per_file)
+    first = next(iter_table_chunks(files[0], first_chunk_size))
     if label_from_parent_directory:
         first["_source_label"] = files[0].parent.name
     label_column = _resolve_label_column(
@@ -584,19 +639,36 @@ def profile_dataset(
                 "source": None, "canonical": canonical, "dtype": None,
                 "rule": None, "status": "unsupported_or_missing",
             })
+    file_records = []
+    for file in files:
+        record = {"name": file.name, "size_bytes": file.stat().st_size}
+        if hash_files:
+            print(f"[audit] {dataset}: hashing {file.name}", flush=True)
+            record["sha256"] = _sha256(file)
+        file_records.append(record)
+
+    row_action = "sampled" if sample_rows_per_file is not None else "scanned"
+    print(
+        f"[audit] {dataset}: profile complete; {rows:,} rows {row_action} "
+        f"across {len(files)} files",
+        flush=True,
+    )
     return {
         "dataset": dataset,
         "source": DATASET_SOURCES.get(dataset, "user-supplied local dataset"),
         "acquisition_date_utc": datetime.now(timezone.utc).isoformat(),
         "path": str(Path(path)),
-        "files": [
-            {"name": file.name, "size_bytes": file.stat().st_size, "sha256": _sha256(file)}
-            for file in files
-        ],
+        "files": file_records,
         "file_count": len(files),
         "acquisition_status": "present_and_readable",
         "processing_status": "not_processed",
-        "rows": rows,
+        "rows": rows if sample_rows_per_file is None else None,
+        "sampled_rows": rows,
+        "sample_rows_per_file": sample_rows_per_file,
+        "class_distribution_scope": (
+            "full" if sample_rows_per_file is None else "sampled"
+        ),
+        "file_hashes_computed": hash_files,
         "columns": len(dtypes),
         "column_names": list(dtypes),
         "dtypes": dtypes,
@@ -649,6 +721,10 @@ def audit_datasets(
                 check_duplicates=bool(config["data"].get(
                     "audit_exact_duplicate_check", False
                 )),
+                sample_rows_per_file=config["data"].get(
+                    "audit_sample_rows_per_file"
+                ),
+                hash_files=bool(config["data"].get("audit_file_sha256", False)),
             )
         except (FileNotFoundError, DatasetError, OSError, ValueError) as error:
             failures[dataset] = str(error)
@@ -702,11 +778,23 @@ def audit_datasets(
             item["canonical"] for item in profile["canonical_feature_mapping"]
             if item["status"] == "mapped"
         ))
+        row_summary = (
+            f"{profile['rows']:,} scanned rows"
+            if profile["rows"] is not None
+            else (
+                f"{profile['sampled_rows']:,} sampled rows "
+                f"(up to {profile['sample_rows_per_file']:,} per file)"
+            )
+        )
+        count_label = (
+            "Class counts" if profile["class_distribution_scope"] == "full"
+            else "Sampled class counts"
+        )
         lines += [
             f"## {name}", "",
-            f"- Rows: {profile['rows']:,}; columns: {profile['columns']}; files: {profile['file_count']}.",
+            f"- Rows: {row_summary}; columns: {profile['columns']}; files: {profile['file_count']}.",
             f"- Label column: `{profile['label_column']}`.",
-            f"- Class counts: `{json.dumps(profile['class_distribution'], sort_keys=True)}`.",
+            f"- {count_label}: `{json.dumps(profile['class_distribution'], sort_keys=True)}`.",
             (
                 f"- Duplicate row hashes detected: {profile['duplicate_rows']:,}."
                 if profile["duplicate_rows"] is not None

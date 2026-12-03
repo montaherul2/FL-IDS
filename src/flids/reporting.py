@@ -143,7 +143,15 @@ def generate_report_and_plots(config: dict[str, Any], run_id: str, root: str | P
         if not distribution.empty:
             fig, axis = plt.subplots(figsize=(9, 5))
             sns.barplot(data=distribution, x="label", y="count", hue="dataset", ax=axis)
-            axis.set(title="Dataset class distribution", xlabel="Original label", ylabel="Rows")
+            sampled = any(
+                profile.get("class_distribution_scope") == "sampled"
+                for profile in audit["profiles"].values()
+            )
+            axis.set(
+                title="Dataset class distribution",
+                xlabel="Original label",
+                ylabel="Sampled rows" if sampled else "Rows",
+            )
             axis.tick_params(axis="x", rotation=30)
             _save(fig, figure_dir / "dataset_class_distribution.png")
 
@@ -269,9 +277,22 @@ def generate_report_and_plots(config: dict[str, Any], run_id: str, root: str | P
         "",
     ]
     for name, profile in audit.get("profiles", {}).items():
+        row_summary = (
+            f"{profile['rows']:,} rows"
+            if profile["rows"] is not None
+            else (
+                f"{profile['sampled_rows']:,} sampled rows "
+                f"(up to {profile['sample_rows_per_file']:,} per file)"
+            )
+        )
+        distribution_scope = (
+            "label distribution"
+            if profile["class_distribution_scope"] == "full"
+            else "sampled label distribution"
+        )
         report.append(
-            f"- `{name}`: {profile['rows']:,} rows, {profile['columns']} columns; "
-            f"label distribution `{json.dumps(profile['class_distribution'], sort_keys=True)}`."
+            f"- `{name}`: {row_summary}, {profile['columns']} columns; "
+            f"{distribution_scope} `{json.dumps(profile['class_distribution'], sort_keys=True)}`."
         )
     if not audit.get("profiles"):
         report.append("- No dataset profile was stored.")
