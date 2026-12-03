@@ -1,0 +1,37 @@
+extends: research.yaml
+
+project:
+  name: FL-IDS-CICIoT-pilot
+  output_dir: results
+
+datasets:
+  enabled: [ciciot2023]
+  optional: []
+  entries:
+    ciciot2023:
+      path: datasets/ciciot2023/processed
+
+data:
+  group_split: false
+  remove_duplicates: false
+  max_rows_per_dataset: 8000
+  audit_sample_rows_per_file: 1000
+
+reproducibility:
+  seeds: [42]
+
+training:
+  centralized_epochs: 2
+
+federated:
+  rounds: 2
+  local_epochs: 1
+
+experiments:
+  local: false
+  centralized: true
+  fedavg_iid: true
+  fedavg_non_iid: true
+  fedprox_non_iid: false
+  cross_dataset: false
+  multi_dataset: false

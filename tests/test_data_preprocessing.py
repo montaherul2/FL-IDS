@@ -52,6 +52,38 @@ def test_canonical_features_exclude_identifiers_and_keep_mapping():
     assert report["label_column"] == "Label"
 
 
+def test_native_mode_uses_own_numeric_features_and_drops_lists():
+    frame = _sample_frame(20)
+    frame["custom_metric"] = np.linspace(0.0, 1.0, 20)
+    frame["list_like"] = ["[1, 2, 3]"] * 20
+    features, labels, report = canonicalize_frame(
+        frame, "synthetic_iot", ["Label"], feature_mode="native"
+    )
+    assert report["feature_mode"] == "native"
+    assert set(features.columns) == {
+        "flow_duration", "rate", "syn_flag_number", "custom_metric",
+    }
+    assert "protocol_type" not in features
+    assert "list_like" not in features
+    assert "source_ip" not in features
+    assert labels.notna().all()
+
+
+def test_native_mode_survives_preparation(tmp_path):
+    frame = _sample_frame(200)
+    frame["custom_metric"] = np.linspace(0.0, 1.0, 200)
+    source = tmp_path / "native.csv"
+    frame.to_csv(source, index=False)
+    config = load_config("configs/smoke.yaml")
+    config["data"]["group_split"] = False
+    prepared = prepare_dataset(
+        "synthetic_iot", source, config, tmp_path / "artifacts", seed=42,
+        label_candidates=["Label"], feature_mode="native",
+    )
+    assert prepared.X_train.shape[1] == 4
+    assert "custom_metric" in prepared.feature_names
+
+
 def test_preprocessor_fits_only_training_rows(tmp_path):
     frame = _sample_frame(200)
     source = tmp_path / "synthetic.csv"

@@ -142,6 +142,7 @@ def _load_frozen_splits(
     label_candidates: list[str] | None,
     numeric_label_map: dict[str, int] | None,
     label_rules: dict[str, list[str]] | None,
+    feature_mode: str = "canonical",
 ) -> dict[str, Any]:
     """Load a frozen train/validation/test set without re-splitting it."""
     frames: dict[str, dict[str, Any]] = {}
@@ -158,6 +159,7 @@ def _load_frozen_splits(
             label_candidates=label_candidates,
             numeric_label_map=numeric_label_map,
             label_rules=label_rules,
+            feature_mode=feature_mode,
         )
         if label_mapping is None:
             label_mapping = mapping_report
@@ -231,11 +233,13 @@ def _load_and_split(
     numeric_label_map: dict[str, int] | None,
     label_rules: dict[str, list[str]] | None,
     label_from_parent_directory: bool,
+    feature_mode: str = "canonical",
 ) -> dict[str, Any]:
     frozen = _detect_frozen_splits(path)
     if frozen is not None:
         return _load_frozen_splits(
-            dataset, frozen, config, label_candidates, numeric_label_map, label_rules
+            dataset, frozen, config, label_candidates, numeric_label_map, label_rules,
+            feature_mode,
         )
     frame, input_report = load_dataset_frame(
         path,
@@ -255,6 +259,7 @@ def _load_and_split(
         numeric_label_map=numeric_label_map,
         label_rules=label_rules,
         label_from_parent_directory=label_from_parent_directory,
+        feature_mode=feature_mode,
     )
     unknown_rows = target.isna().to_numpy()
     unknown_count = int(unknown_rows.sum())
@@ -332,6 +337,7 @@ def prepare_datasets(
             item["name"], item["path"], config, seed,
             item.get("label_candidates"), item.get("numeric_label_map"),
             item.get("label_rules"), item.get("label_from_parent_directory", False),
+            item.get("feature_mode", "canonical"),
         )
         for item in dataset_inputs
     ]
@@ -473,6 +479,7 @@ def prepare_dataset(
     numeric_label_map: dict[str, int] | None = None,
     label_rules: dict[str, list[str]] | None = None,
     label_from_parent_directory: bool = False,
+    feature_mode: str = "canonical",
 ) -> PreparedDataset:
     return prepare_datasets(
         [{
@@ -482,6 +489,7 @@ def prepare_dataset(
             "numeric_label_map": numeric_label_map,
             "label_rules": label_rules,
             "label_from_parent_directory": label_from_parent_directory,
+            "feature_mode": feature_mode,
         }],
         config, output_dir, seed,
     )[0]
