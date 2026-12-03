@@ -21,12 +21,12 @@ truth; the GitHub copy is the same file, pushed after each update.
 Statuses: DONE / IN PROGRESS / FAILED-then-resolved / PENDING /
 BLOCKED (needs the user).
 
-## Status table (updated 3 Dec 14:03 MST / 21:03 UTC)
+## Status table (updated 3 Dec 14:48 MST / 21:48 UTC)
 
 | Step | Status | Evidence |
 |---|---|---|
 | 0. Plan + Decision B | DONE | `FL_RESEARCH_PLAN_2026-12-03.md`; Decision B taken 3 Dec ~13:30 MST |
-| 1. Pilot, 2-dataset, 1 seed (CICIoT2023 + DIAD, 5 features) | IN PROGRESS — fix in progress | Kaggle run started 3 Dec ~13:56 MST, device browser, account Chatgptgo20268, PR #11 branch, seed 42, T4 + Internet on; FAILED ~14:02 MST (git LFS missing in Kaggle session — splits still 134-byte pointers, stopped before training); fix: install git-lfs, git lfs pull, verify sizes, re-run; resumed ~14:03 MST; no training yet, no outputs yet |
+| 1. Pilot, 2-dataset, 1 seed (CICIoT2023 + DIAD, 5 features) | IN PROGRESS — re-run in progress | LFS fix WORKED (clone OK, LFS pull verified, pytest 28 passed, audit PASSED on T4, 300k rows/dataset). Train ran 22 min: fedavg 20/20 rounds, best val macro-F1 0.6793 (round 12); then CRASHED in src/flids/federated.py:215 (ValueError: max() empty, convergence check) — no test macro-F1, no metrics saved, no results zip. Fix: session patch + re-run --stage all seed 42 (partials downloaded to Drive "hi" first); repo fix PR being prepared. Training itself worked — only post-training bookkeeping crashed |
 | 2. DataSense mapping + audit validation | DONE | Audit 3 Dec ~13:47 MST: cross_dataset_compatible true, trio confirmed [ack_count, fin_count, rst_count, syn_count]; 21 tests pass; PR #12 |
 | 3. Trio run, 1 seed | PENDING | Waits on pilot (Step 1); runs from PR #12 branch on Kaggle |
 | 4. Trio vs control comparison | PENDING | Waits on Steps 1 + 3 |
@@ -72,16 +72,22 @@ BLOCKED (needs the user).
 
 - Step 1 pilot on Kaggle (see status table). Started 3 Dec ~13:56 MST
   in the user's signed-in tab (window ff6677d2, device browser).
-  FAILED ~14:02 MST — git LFS is not available in the Kaggle session,
-  so the dataset files were still LFS pointers (134-byte) and the run
-  was stopped before training. The browser also flagged that the
-  GitHub guide/notebook pages did not pass its safety check and asked
-  for explicit authorization; the main agent authorized continuing
-  (yes) and ordered the LFS fix FIRST (install git-lfs, git lfs pull,
-  verify split sizes) before re-running — the guide/notebook are our
-  own repo's PR #11 files, with verified local backup copies in the
-  sandbox. Status ~14:03 MST: pilot resumed with the LFS fix in
-  progress. No training has run yet; no outputs exist yet.
+  LFS failure ~14:02 MST is RESOLVED (LFS installed, pull verified —
+  real parquet files, pytest 28 passed, smoke test passed, audit
+  PASSED on T4, 300,000 rows scanned per dataset). Train stage then ran
+  22 min: fedavg completed all 20 rounds (val macro-F1 0.6493, 0.6618,
+  0.6648, 0.6555, 0.6594, 0.6647, 0.6678, 0.6693, 0.6728, 0.6683,
+  0.6745, 0.6793 best at round 12, 0.6738, 0.6739, 0.6776, 0.6784,
+  0.6680, 0.6770, 0.6785, 0.6770), then crashed in
+  src/flids/federated.py:215 — ValueError: max() iterable argument is
+  empty, in the convergence check (loop starts at end=patience, so
+  scores[:end-patience] is empty on the first iteration). No test
+  macro-F1, no metrics saved, no results zip. Only partial files exist:
+  stage_prepare.json, stage_train.json (failed), dataset_profile.json/.md.
+  Decision ~14:48 MST (main agent, user asleep — he delegated decisions):
+  patch in the session only + re-run --stage all seed 42, with partials
+  downloaded to Drive "hi" first. Repo fix PR being prepared as its own
+  PR (not merged by the agent). Status: re-run in progress.
 - Backup download of PR #11 + #12 branches into the sandbox: DONE
   3 Dec ~14:02 MST, verified on disk (8 files, 100K).
 - This tracker itself: pushed to GitHub on branch
@@ -104,8 +110,24 @@ BLOCKED (needs the user).
   The browser also flagged the GitHub guide/notebook pages as failing
   its safety check and asked for explicit authorization. Fix ordered:
   install git-lfs, `git lfs pull`, verify split sizes, THEN re-run.
-  Status ~14:03 MST: fix in progress, pilot resumed. (Not yet
-  resolved — resolution will be recorded here when training starts.)
+- 3 Dec ~14:25 MST (approx) — RESOLVED: LFS installed, pull verified
+  (real parquet files), pytest 28 passed, smoke test passed, audit
+  PASSED (T4, torch 2.8.0+cu128, 300,000 rows scanned per dataset).
+  Training then ran 22 min and completed all 20 fedavg rounds.
+
+## Failed — fix in progress
+
+- 3 Dec ~14:48 MST — Pilot train stage FAILED on a code bug in PR #11,
+  not the environment: after all 20 fedavg rounds (best val macro-F1
+  0.6793, round 12), it crashed in src/flids/federated.py:215,
+  ValueError: max() iterable argument is empty, in the convergence
+  check (scores[:end-patience] is empty on the first iteration because
+  the loop starts at end=patience). No test macro-F1, no metrics saved,
+  no results zip. Fix: session-only patch (guard the empty slice) +
+  re-run --stage all seed 42, partial outputs downloaded to Drive "hi"
+  first; the same fix is being prepared as its own repo PR. The re-run
+  is no longer PR #11 as-is — recorded honestly here and in the paper
+  methods when results are used.
 
 ## Blocked — needs the user (not the agent)
 
@@ -152,3 +174,9 @@ BLOCKED (needs the user).
 - 3 Dec ~14:03 MST — Tracker updated with the LFS failure + fix;
   pilot resumed with the fix in progress; no training yet, no outputs
   yet; user asleep.
+- 3 Dec ~14:48 MST — Pilot train stage ran 22 min, fedavg 20/20 rounds
+  (best val macro-F1 0.6793, round 12), then FAILED on a code bug in
+  federated.py:215 (max() empty in convergence check) — no test
+  numbers, no metrics saved. Decision: session patch + re-run (partials
+  to Drive "hi" first); repo fix PR being prepared. Tracker updated;
+  user asleep.
