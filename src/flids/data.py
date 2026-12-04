@@ -38,9 +38,30 @@ DATASET_SOURCES = {
 # as "fin_count"). Directional variants (Fwd/Bwd PSH/URG flags, Fwd/Bwd
 # header length, Fwd/Bwd packets/s) are deliberately NOT mapped onto the
 # totals: a directional count is not the same measurement as the flow total.
-# DataSense window aggregates (network_* / log_data-*) have no entries here:
-# a 1sec window aggregate is not the same measurement as a per-flow value,
-# so mapping them would be a false equivalence.
+# DataSense window aggregates (network_* / log_data-*) DO have entries
+# below — Option B, decided 3 Dec 2026 (see MAPPING.md and
+# HARMONISATION_DECISION_2026-12-03.md): semantic mapping WITH full
+# disclosure, trio run alongside the 2-dataset control. The warning
+# still stands and must stay in the paper's methods, not a footnote:
+# a 1-second window aggregate is NOT the same measurement as a
+# per-flow value. E.g. network_tcp-flags-syn_count counts SYN packets
+# across MANY flows in one 1-second window (mean ~1,041 in the
+# 159,033-row train split), while syn_count counts SYNs in ONE flow
+# (mean ~7 in DIAD, ~0.3 in CICIoT2023). Same statistic family,
+# different thing being counted, and very different scales — the
+# scaler is fit on train only, per dataset, so the scale gap is
+# handled numerically, but the semantic gap is real and must be
+# disclosed. Verdicts per mapping: STRONG (packet_length_* — same
+# statistic, only the unit differs), DEFENSIBLE (flow_iat_*,
+# *_flag_count — same idea, meaning shifts a bit), WEAK
+# (total_fwd/bwd_packets — window src/dst counts, not one flow).
+# Derived features (flow_packets_per_s, flow_bytes_per_s,
+# total_fwd/bwd_bytes) are NOT mapped here: the alias table can only
+# map an existing column 1:1, it cannot compute a value from other
+# columns, and none of them would intersect with CICIoT2023 anyway.
+# flow_duration is DROPPED: timestamps live only in the raw CSVs, not
+# in the frozen splits, and reprocessing raw data is out of scope.
+# Never zero-fill a feature to force the trio.
 CANONICAL_ALIASES: dict[str, tuple[str, ...]] = {
     "flow_duration": ("flow_duration", "flow duration"),
     "header_length": ("header_length", "header length"),
@@ -56,12 +77,12 @@ CANONICAL_ALIASES: dict[str, tuple[str, ...]] = {
     "ack_flag_number": ("ack_flag_number",),
     "ece_flag_number": ("ece_flag_number",),
     "cwr_flag_number": ("cwr_flag_number",),
-    "ack_count": ("ack_count", "ack flag count"),
-    "syn_count": ("syn_count", "syn flag count"),
-    "fin_count": ("fin_count", "fin flag count"),
-    "rst_count": ("rst_count", "rst flag count"),
-    "urg_count": ("urg_count", "urg flag count"),
-    "psh_count": ("psh flag count",),
+    "ack_count": ("ack_count", "ack flag count", "network_tcp-flags-ack_count"),
+    "syn_count": ("syn_count", "syn flag count", "network_tcp-flags-syn_count"),
+    "fin_count": ("fin_count", "fin flag count", "network_tcp-flags-fin_count"),
+    "rst_count": ("rst_count", "rst flag count", "network_tcp-flags-rst_count"),
+    "urg_count": ("urg_count", "urg flag count", "network_tcp-flags-urg_count"),
+    "psh_count": ("psh flag count", "network_tcp-flags-psh_count"),
     "cwr_count": ("cwr flag count",),
     "ece_count": ("ece flag count",),
     "tot_sum": ("tot_sum",),
@@ -76,9 +97,10 @@ CANONICAL_ALIASES: dict[str, tuple[str, ...]] = {
     "flow_duration_us": ("flow duration us", "flow_duration_us"),
     "total_fwd_packets": (
         "total forward packets", "tot fwd pkts", "total_fwd_packets",
-        "total fwd packet",
+        "total fwd packet", "network_packets_src_count",
     ),
-    "total_bwd_packets": ("total backward packets", "tot bwd pkts", "total_bwd_packets"),
+    "total_bwd_packets": ("total backward packets", "tot bwd pkts", "total_bwd_packets",
+                          "network_packets_dst_count"),
     "total_fwd_bytes": (
         "total length of fwd packets",
         "total length fwd packets",
@@ -101,13 +123,15 @@ CANONICAL_ALIASES: dict[str, tuple[str, ...]] = {
     "bwd_packet_length_max": ("bwd packet length max",),
     "bwd_packet_length_min": ("bwd packet length min",),
     "bwd_packet_length_std": ("bwd packet length std",),
-    "packet_length_mean": ("packet length mean", "packet_length_mean"),
-    "packet_length_std": ("packet length std", "packet_length_std"),
-    "packet_length_min": ("packet length min",),
-    "packet_length_max": ("packet length max",),
+    "packet_length_mean": ("packet length mean", "packet_length_mean",
+                           "network_packet-size_avg"),
+    "packet_length_std": ("packet length std", "packet_length_std",
+                          "network_packet-size_std_deviation"),
+    "packet_length_min": ("packet length min", "network_packet-size_min"),
+    "packet_length_max": ("packet length max", "network_packet-size_max"),
     "packet_length_variance": ("packet length variance",),
-    "flow_iat_mean": ("flow iat mean", "flow_iat_mean"),
-    "flow_iat_std": ("flow iat std", "flow_iat_std"),
+    "flow_iat_mean": ("flow iat mean", "flow_iat_mean", "network_time-delta_avg"),
+    "flow_iat_std": ("flow iat std", "flow_iat_std", "network_time-delta_std_deviation"),
     "flow_iat_max": ("flow iat max",),
     "flow_iat_min": ("flow iat min",),
     "fwd_iat_total": ("fwd iat total",),

@@ -125,11 +125,13 @@ datasets:
     # SAME traffic at different aggregation lengths: never sum windows and
     # never split across windows. Raw archives (20/20 SHA-256 verified) are
     # in datasets/datasense-2025/raw/processed/.
-    # NOTE: the canonical-feature mapping in src/flids/data.py has no
-    # DataSense columns yet (its features are 1sec window aggregates, not
-    # per-flow measurements), so this dataset can be audited/profiled but
-    # not yet trained through the canonical path. Mapping its aggregates
-    # needs documented semantic review first; see docs/DATASET_AUDIT.md.
+    # NOTE (updated 3 Dec 2026, Option B): the canonical-feature mapping
+    # in src/flids/data.py now maps 14 DataSense columns (see MAPPING.md).
+    # Its features are 1sec window aggregates, not per-flow measurements —
+    # the mapping is semantic, with the window-vs-flow difference disclosed
+    # in the paper's methods. Only the flag counts intersect with
+    # CICIoT2023, so the trio trains on those; flow_duration is dropped
+    # (no timestamps in the frozen splits).
     # Raw label columns are label1/label2/label3/label4/label_full — the
     # raw CSVs have NO `Label` column at all. For raw files, `label2`
     # carries the 7 categories (benign + ddos/dos/mitm/web/recon/malware/
