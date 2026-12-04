@@ -21,7 +21,7 @@ truth; the GitHub copy is the same file, pushed after each update.
 Statuses: DONE / IN PROGRESS / FAILED-then-resolved / PENDING /
 BLOCKED (needs the user).
 
-## Status table (updated 3 Dec 18:09 MST / 01:09 UTC)
+## Status table (updated 3 Dec 19:32 MST / 02:32 UTC)
 
 | Step | Status | Evidence |
 |---|---|---|
@@ -30,7 +30,7 @@ BLOCKED (needs the user).
 | 2. DataSense mapping + audit validation | DONE | Audit 3 Dec ~13:47 MST: cross_dataset_compatible true, trio confirmed [ack_count, fin_count, rst_count, syn_count]; 21 tests pass; PR #12 |
 | 3. Trio run, 1 seed | DONE | COMPLETED on Kaggle T4 in 67.5 min (Run ID 20261203T233432Z-c4595bfb; stage_train + stage_evaluate completed; failed_experiments EMPTY). Test macro-F1 seed 42, verified from experiment_summary.csv in the sandbox: centralized 0.8604 / 0.7338 / 0.6073 (CICIoT/DataSense/DIAD); fedavg_iid 0.8638 / 0.6715 / 0.6006; fedavg_non_iid 0.8540 / 0.6728 / 0.4964; fedprox_non_iid 0.8544 / 0.5816 / 0.4998; local 0.6220-0.8555 / 0.3534-0.6234 / 0.4151-0.5850; fedavg_dataset_based 0.1986 / 0.2977 / 0.5118; cross: DataSense→CICIoT 0.0154, DataSense→DIAD 0.1100, CICIoT→DataSense 0.3534, CICIoT→DIAD 0.4964, DIAD→CICIoT 0.4937, DIAD→DataSense 0.3458. COLLAPSE CONFIRMED from confusion files: cross CICIoT→DIAD, cross CICIoT→DataSense, fedavg_non_iid DIAD, local_client_2 DIAD + DataSense all predict class 1 for EVERY test example (recall 1.0, FPR 1.0) — so their identical macro-F1 values (0.4964 ×3, 0.3534 ×2) are real, not a metrics bug: any all-attack predictor gets metrics fixed by the test label distribution. Smoke test hung 9 min in PIL figure saving (KeyboardInterrupt; audit is the real prerequisite, proceeded). All outputs staged in sandbox `flids-audit/trio-results/` (results.zip 10.3 MB, notebook, patch diff — verified on disk) |
 | 4. Trio vs control comparison | DONE | Report `flids-audit/comparison/COMPARISON_PILOT_VS_TRIO.md` (461 lines) + delta_table.csv (30 rows); all numbers recomputed from staged files. Headline: pooled methods slightly better in trio (centralized CICIoT +0.0165, DIAD +0.0277; fedavg_iid +0.0162/+0.0276) but confounded by ~20% more pooled data and the DIAD "gain" is a trap (centralized FPR 0.1362 → 0.7899). Dataset-as-client CICIoT 0.4853 → 0.1986 (−0.2867, recall 0.9168 → 0.2392); non-IID DIAD collapsed (0.5590 → 0.4964). Collapse CONFIRMED REAL: all 46 confusion files recounted, macro-F1 recomputed matches to 4 decimals; all-attack predictors (cross CICIoT→DIAD/DataSense, fedavg_non_iid DIAD, local_client_2 DIAD+DataSense predict 1 for every test example) get macro-F1 fixed by label distribution; pilot cross directions were ALREADY collapsed the same way. DataSense→CICIoT 0.0154 is the mirror (predicts benign for 96.4%). Mechanism: ~100–1000× window-vs-flow scale gap (DataSense syn_count mean 1,041/window vs DIAD 7.1, CICIoT 0.3/flow) + source-fitted scalers. Val anomalies: non-IID flips collapsed/sane regimes; dataset_based ends 0.3686 (r20) after peak 0.7260 (r11); driver is partition skew (client_2 81.7% of data, 99.2% attack; client_0 89.6% benign). HONEST GAPS: no per-round per-client metrics (causation inferred, not proven); per-round metric is pooled and hides DIAD collapse (pooled 0.8417 vs worst 0.4964); which checkpoint was evaluated is NOT recorded (test numbers consistent with round-20 but unproven). Conclusion: mapping works mechanically, pooled training unharmed, but name-based harmonisation does not transfer and dataset-as-client is worse than control — no positive transfer result; single-seed caveat (deltas <0.03 may not survive seeds 123/2026) |
-| 5. Full 3-seed runs (pilot + trio, seeds 42/123/2026) | IN PROGRESS | Starting on Kaggle 3 Dec ~18:01 MST (same tab, same account): pilot 3-seed first (drop the --set seeds flag), then trio 3-seed; session patch applied again in-session (PR #14 not merged yet) |
+| 5. Full 3-seed runs (pilot + trio, seeds 42/123/2026) | IN PROGRESS — browser down, runs continue on Kaggle | Pilot 3-seed train started 6:19pm MST (audit passed 6:16pm, Run ID 20261204T011657Z-05b425cd, pytest 28 passed, patch applied, LFS verified); last seen running normally 6:50pm, expected finish ~9:00–9:30pm MST. Browser became unreachable ~6:55pm MST for ~37 min (chrome_unavailable, session_admission_failed) — the task failed at 7:32pm, NOT the runs. Trio 3-seed NOT STARTED. Resume plan: when browser is back, download Run 1 outputs, then Run 2 in the trio notebook. GPU quota at last sight 04:47/30 hrs used. First resume attempt refused (previous result still being delivered) — retry pending |
 | 2. DataSense mapping + audit validation | DONE | Audit 3 Dec ~13:47 MST: cross_dataset_compatible true, trio confirmed [ack_count, fin_count, rst_count, syn_count]; 21 tests pass; PR #12 |
 | 3. Trio run, 1 seed | PENDING | Waits on pilot (Step 1); runs from PR #12 branch on Kaggle |
 | 4. Trio vs control comparison | PENDING | Waits on Steps 1 + 3 |
@@ -212,3 +212,10 @@ BLOCKED (needs the user).
   0.7899). Honest gaps recorded: no per-round per-client metrics, pooled
   validation hides the collapse, evaluated checkpoint not recorded.
   3-seed runs still in progress on Kaggle.
+- 3 Dec ~19:32 MST — BROWSER DOWN (not the runs): the browser became
+  unreachable ~6:55pm MST for ~37 min (chrome_unavailable, then
+  session_admission_failed); the 3-seed task failed at 7:32pm. Kaggle
+  itself is fine: pilot 3-seed train started 6:19pm, last seen running
+  normally 6:50pm, expected finish ~9:00–9:30pm MST; trio 3-seed not
+  started. Resume plan: when the browser is back, download Run 1
+  outputs, then Run 2. GPU quota at last sight 04:47/30 hrs used.
