@@ -1,0 +1,10 @@
+[guardian] seeds from config: [11, 22, 33]
+[guardian] note: GITHUB_TOKEN is not set; trying the stored connector token (works in the sandbox, not on Kaggle)
+[guardian] GitHub auth: stored connector token (sandbox mode)
+[guardian] branch kaggle-guardian-test does not exist yet; creating from main
+[guardian] branch kaggle-guardian-test created from main 3aea8345a2ba
+[guardian]   blob guardian-status.json (502 B) sha 9c9726d332bf
+[guardian] started new run guardian-test on branch kaggle-guardian-test
+[guardian]   blob guardian-status.json (525 B) sha a151b896eab3
+[guardian] seed 11: starting (attempt 1)
+[guardian] seed 11: /usr/bin/python3 tests/dummy_runner.py --config tests/test-config.yaml --stage all --set reproducibility.seeds=[11]

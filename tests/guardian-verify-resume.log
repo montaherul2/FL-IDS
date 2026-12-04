@@ -1,0 +1,31 @@
+[guardian] seeds from config: [11, 22, 33]
+[guardian] note: GITHUB_TOKEN is not set; trying the stored connector token (works in the sandbox, not on Kaggle)
+[guardian] GitHub auth: stored connector token (sandbox mode)
+[guardian] resuming: seeds already done on GitHub: ['11']
+[guardian] seed 11: already done on GitHub — skipping
+[guardian]   blob guardian-status.json (911 B) sha 356e9146b9c3
+[guardian] seed 22: starting (attempt 1)
+[guardian] seed 22: /usr/bin/python3 tests/dummy_runner.py --config tests/test-config.yaml --stage all --set reproducibility.seeds=[22]
+[guardian]   blob guardian-status.json (911 B) sha cf126828d0e8
+[guardian] heartbeat uploaded
+[guardian]   blob guardian-status.json (911 B) sha 8fcc18a71636
+[guardian] heartbeat uploaded
+[guardian] seed 22: finished, run_id 20261204T061502Z-ea66a64c
+[guardian] seed 22: zipped guardian-verify-seed-22-20261204T061502Z-ea66a64c.zip (2900 B)
+[guardian]   blob results/guardian/guardian-verify/guardian-verify-seed-22-20261204T061502Z-ea66a64c.zip (2900 B) sha 8ab2949eae9b
+[guardian]   blob guardian-status.json (1283 B) sha d6bfd4c5134b
+[guardian] seed 22: uploaded to results/guardian/guardian-verify commit 4d79e697ae61
+[guardian]   blob guardian-status.json (1281 B) sha c12a194eaadb
+[guardian] seed 33: starting (attempt 1)
+[guardian] seed 33: /usr/bin/python3 tests/dummy_runner.py --config tests/test-config.yaml --stage all --set reproducibility.seeds=[33]
+[guardian]   blob guardian-status.json (1281 B) sha 778107e84659
+[guardian] heartbeat uploaded
+[guardian]   blob guardian-status.json (1281 B) sha f6371712e2e1
+[guardian] heartbeat uploaded
+[guardian] seed 33: finished, run_id 20261204T061556Z-3e189230
+[guardian] seed 33: zipped guardian-verify-seed-33-20261204T061556Z-3e189230.zip (2899 B)
+[guardian]   blob results/guardian/guardian-verify/guardian-verify-seed-33-20261204T061556Z-3e189230.zip (2899 B) sha 88b6b38e360f
+[guardian]   blob guardian-status.json (1653 B) sha e5cf088a6f17
+[guardian] seed 33: uploaded to results/guardian/guardian-verify commit 6aaa57820f76
+[guardian]   blob guardian-status.json (1653 B) sha 05478acd243a
+[guardian] done. seeds on GitHub: ['11', '22', '33']

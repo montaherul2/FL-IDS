@@ -1,0 +1,12 @@
+# Test config for the Kaggle Guardian kill/resume test.
+# Mimics configs/pilot-2dataset.yaml (same keys the guardian reads),
+# but with tiny fake seeds and a test output dir. Nothing here trains.
+project:
+  name: Guardian-Test-Run
+  seed: 11
+  output_dir: tests/test-results/test-run
+  data_dir: data
+
+reproducibility:
+  seeds: [11, 22, 33]
+  deterministic: true

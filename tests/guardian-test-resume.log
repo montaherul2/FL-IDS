@@ -1,0 +1,36 @@
+[guardian] seeds from config: [11, 22, 33]
+[guardian] note: GITHUB_TOKEN is not set; trying the stored connector token (works in the sandbox, not on Kaggle)
+[guardian] GitHub auth: stored connector token (sandbox mode)
+[guardian] resuming: seeds already done on GitHub: none
+[guardian]   blob guardian-status.json (525 B) sha 83ad0524ff19
+[guardian] seed 11: starting (attempt 1)
+[guardian] seed 11: /usr/bin/python3 tests/dummy_runner.py --config tests/test-config.yaml --stage all --set reproducibility.seeds=[11]
+[guardian]   blob guardian-status.json (525 B) sha d67c6fbe2920
+[guardian] heartbeat uploaded
+[guardian] seed 11: finished, run_id 20261204T060618Z-747b0b45
+[guardian] seed 11: zipped guardian-test-seed-11-20261204T060618Z-747b0b45.zip (2899 B)
+[guardian]   blob results/guardian/guardian-test/guardian-test-seed-11-20261204T060618Z-747b0b45.zip (2899 B) sha 5d7587c3e21a
+[guardian]   blob guardian-status.json (895 B) sha 3f6edabf053f
+[guardian] seed 11: uploaded to kaggle-guardian-test commit bb42880a507d
+[guardian]   blob guardian-status.json (893 B) sha b19253f83977
+[guardian] seed 22: starting (attempt 1)
+[guardian] seed 22: /usr/bin/python3 tests/dummy_runner.py --config tests/test-config.yaml --stage all --set reproducibility.seeds=[22]
+[guardian]   blob guardian-status.json (893 B) sha 7558bd30c578
+[guardian] heartbeat uploaded
+[guardian] seed 22: finished, run_id 20261204T060711Z-32710326
+[guardian] seed 22: zipped guardian-test-seed-22-20261204T060711Z-32710326.zip (2902 B)
+[guardian]   blob results/guardian/guardian-test/guardian-test-seed-22-20261204T060711Z-32710326.zip (2902 B) sha b40b83c03cbc
+[guardian]   blob guardian-status.json (1261 B) sha bd135a9fbe42
+[guardian] seed 22: uploaded to kaggle-guardian-test commit 32d2fd7a44de
+[guardian]   blob guardian-status.json (1259 B) sha 48b4c0105dc4
+[guardian] seed 33: starting (attempt 1)
+[guardian] seed 33: /usr/bin/python3 tests/dummy_runner.py --config tests/test-config.yaml --stage all --set reproducibility.seeds=[33]
+[guardian]   blob guardian-status.json (1259 B) sha f83d3fc83c1d
+[guardian] heartbeat uploaded
+[guardian] seed 33: finished, run_id 20261204T060808Z-f1a2b787
+[guardian] seed 33: zipped guardian-test-seed-33-20261204T060808Z-f1a2b787.zip (2900 B)
+[guardian]   blob results/guardian/guardian-test/guardian-test-seed-33-20261204T060808Z-f1a2b787.zip (2900 B) sha 92736cd91d19
+[guardian]   blob guardian-status.json (1627 B) sha 01baa4de2f55
+[guardian] seed 33: uploaded to kaggle-guardian-test commit e6b374e4ff2b
+[guardian]   blob guardian-status.json (1627 B) sha b9ab70783ee8
+[guardian] done. seeds on GitHub: ['11', '22', '33']

@@ -1,172 +1,105 @@
-# FL-IDS research framework
+# Kaggle Guardian
 
-This framework provides a reproducible study of federated learning
-baselines for binary intrusion detection. The earlier demo and its data
-materials remain in the repository; the new implementation is in `src/flids/`.
-The code simulates federated clients in one process. It is not a deployment
-system, does not transmit traffic, and does not provide differential privacy.
+I built this after losing a whole run. On 3 December 2026 my 3-seed FL-IDS
+pilot run died mid-training on Kaggle and every result was gone, because
+nothing was saved anywhere until the very end of the run. Three hours of
+GPU, just gone. I did not want that to happen again, so I wrote this: a
+small wrapper that runs the experiment one seed at a time, and after every
+seed it zips that seed's results and pushes the zip to a GitHub branch.
+If the session dies, the seeds that already finished are safe on GitHub,
+and running it again skips them and carries on with the next seed.
 
-## Research status
+## What it does
 
-The framework and synthetic smoke workflow are implemented and tested. No
-real-dataset research result is included or claimed. The processed splits
-for the full trio (CICIoT2023, DIAD 2024, DataSense) are shipped in the
-repo (`datasets/<name>/processed/`) and all three are enabled in
-`configs/research.yaml` (ONE person, ONE run, 3 dataset-clients). But
-`data.confirmed_shared_features` is EMPTY on purpose: measured from the
-real splits, the 3-way shared-feature intersection is 0 (see
-[the dataset audit](docs/DATASET_AUDIT.md)), so the compatibility gate
-refuses the 3-dataset run until the harmonisation decision is made.
-The 2-dataset CICIoT2023+DIAD run works today with 5 shared features
-([ack_count, fin_count, flow_duration, rst_count, syn_count]).
-Edge-IIoTset is a backup / unseen-domain test only. In particular, a
-shared feature name is not proof that its measurement semantics are
-comparable. See
-[the dataset audit](docs/DATASET_AUDIT.md) and [the repository audit](docs/REPOSITORY_AUDIT.md).
+- Runs the seeds from the config one by one, not all in one go.
+- After each seed: zips that seed's results and uploads the zip to the
+  branch `results/guardian/<run-name>`, then updates `guardian-status.json`
+  on the same branch (which seeds are done, which seed is running now,
+  last heartbeat).
+- The zip goes up in its own commit first, and the status naming that zip
+  goes up second. If the session dies between the two, the next run scans
+  the branch, finds the orphan zip and marks the seed done anyway instead
+  of running it again.
+- A seed is only counted as done if its zip is really on the branch. If
+  the status says done but the zip is missing, the seed goes back to
+  pending.
+- If one seed fails, it gets recorded and the run moves on to the next
+  seed instead of losing the whole run for one seed. A failed seed is
+  retried at most twice.
+- Heartbeat: while a seed is running, the status is re-uploaded every
+  5 minutes by default, so anyone watching the branch can tell whether
+  the run is alive or dead.
 
-Do not claim novelty solely because a dataset pairing is believed to be new.
-Search the current literature and frame the contribution around a testable
-question, such as the effect of client and dataset heterogeneity on
-generalization, attack recall, and false alarms.
+## What it does NOT do
 
-## Quick start
+It cannot restart a dead Kaggle session by itself. If the session dies,
+someone (or a browser watcher) still has to press Run again. What it
+guarantees is that the re-run never redoes a seed whose zip is already
+on GitHub, so a dead session costs at most one seed, never the whole run.
 
-Use Python 3.10 or later:
+## Setup
 
-```powershell
-python -m pip install -r requirements.txt
-python scripts/setup_environment.py
-python -m pytest -q
-python scripts/create_smoke_data.py
-python scripts/run_experiments.py --config configs/smoke.yaml --stage all
+The GitHub token comes from the `GITHUB_TOKEN` environment variable.
+On Kaggle, add it as a Kaggle Secret (Add-ons -> Secrets in the
+notebook, name it `GITHUB_TOKEN`) — never paste it into a cell, and
+never write it into any file. The token needs push access to the repo
+(a classic personal access token with `repo` scope works).
+
+No pip installs needed. Standard library only, so it runs in a bare
+Kaggle session.
+
+## Usage
+
+From the repo root, in a Kaggle notebook cell:
+
+```bash
+python guardian.py --config configs/pilot-2dataset.yaml \
+    --run-name pilot-3seed --repo montaherul2/FL-IDS
 ```
 
-The smoke run uses generated data only. It checks the training, federated,
-evaluation, checkpoint, and reporting paths; its scores are not evidence about
-network intrusion detection.
+The runner defaults to `scripts/run_experiments.py` with `--stage all`,
+and the seeds come from the config (`reproducibility.seeds`). Useful
+options:
 
-## Real-data workflow
-
-1. Obtain data from authorized sources and preserve the publisher's original
-   files. The repository does not embed credentials or assume direct-download
-   URLs. The processed splits for CICIoT2023, DIAD 2024 and DataSense are
-   already in the repo under `datasets/<name>/processed/`; raw files are
-   pointers only (see the per-dataset READMEs and
-   `datasets/<name>/raw/download-*.sh`).
-2. Put each extracted dataset under its configured path (defaults:
-   `datasets/ciciot2023/processed`, `datasets/diad-2024/processed` and
-   `datasets/datasense-2025/processed`), or override the paths. Data-source
-   priority is website first, GitHub fallback (see `source_priority` in
-   configs/research.yaml): the repo splits are the fallback that actually
-   runs, because direct website download usually fails from Kaggle/Colab.
-3. Run a dry run and audit before training:
-
-   ```powershell
-   python scripts/run_experiments.py --config configs/research.yaml --dry-run
-   python scripts/run_experiments.py --config configs/research.yaml --stage audit
-   ```
-
-4. Review the label report and candidate features. Consult the dataset
-   publications; `data.confirmed_shared_features` in
-   `configs/research.yaml` is currently EMPTY because the measured
-   3-way intersection is 0 (see the config comment). Do not fill it by
-   hand without running the loader check, do not choose features based
-   on test results, and do not fill absent features with zero.
-5. Estimate the workload and run the complete workflow:
-
-   ```powershell
-   python scripts/run_experiments.py --config configs/research.yaml --dry-run
-   python scripts/run_experiments.py --config configs/research.yaml --stage all
-   ```
-
-   To override a path without editing YAML:
-
-   ```powershell
-   python scripts/run_experiments.py --config configs/research.yaml --stage audit `
-     --set datasets.entries.ciciot2023.path=datasets/ciciot2023/processed `
-     --set datasets.entries.iot_diad2024.path=datasets/diad-2024/processed `
-     --set datasets.entries.datasense-2025.path=datasets/datasense-2025/processed
-   ```
-
-The configured two-dataset run intentionally stops if data are missing, labels
-are unknown, or feature compatibility has not been confirmed. The current data
-preparation path loads data into memory; do not launch a full run unless the
-runtime has enough RAM. Explicit row sampling is available for development
-only, is recorded in artifacts, and must not be used as an unreported
-full-dataset experiment.
-
-Data-source priority is website first, GitHub fallback. The official
-sources are [CICIoT2023 at UNB](https://www.unb.ca/cic/datasets/iotdataset-2023.html),
-[DIAD 2024 at CIC](https://www.unb.ca/cic/datasets/iot-diad-2024.html) and
-[DataSense at CIC](https://cicresearch.ca/IOTDataset/Datasense/browse.php);
-the CIC browse pages are direct download but require registration, and
-the site may 403 direct requests from a fresh session — so download in
-your own Chrome, upload to the Google Drive folder 'hi', and stage from
-Drive. The one verified direct download is the CICIoT2023 Hugging Face
-mirror (see `download_url` in configs/datasets.yaml). The GitHub
-fallback is the processed splits already in this repo, which is what
-actually runs on Kaggle/Colab. Edge-IIoTset (backup only) comes from
-its [IEEE DataPort record](https://ieee-dataport.org/documents/edge-iiotset-new-comprehensive-realistic-cyber-security-dataset-iot-and-iiot-applications).
-Both pages link to the publisher's dataset access route; the
-DataPort record requires sign-in to access files. It lists CC BY 4.0 and
-states that academic research use is free. The record also links the author's
-Kaggle listing for updates, but its license metadata differs; verify the
-terms for the exact copy you use. See [dataset acquisition and audit](docs/DATASET_AUDIT.md)
-for provenance and compatibility requirements.
-
-The CICIoT2023 CSV files in this release use class-specific parent folders
-instead of an in-file label column. The configured loader maps `Benign_Final`
-to benign and the explicitly listed attack folders to attack; unknown folder
-labels are not silently treated as attacks.
-
-## Runtime and recovery
-
-At startup the runner reports platform, CPU/RAM/disk, CUDA/GPU details, and
-validates a small model operation. CUDA is selected when available; otherwise
-the run uses CPU. Mixed precision is used only when enabled and validated.
-OOM retries use configured smaller batch sizes and record the effective
-settings; they do not silently discard samples.
-
-Runs write to `results/raw/<run-id>/` by default, with aggregate tables,
-figures, and reports under `results/`. Set `project.persist_dir` to mirror
-checkpoints and stage outputs to persistent storage. Resume a run with:
-
-```powershell
-python scripts/run_experiments.py --config configs/research.yaml --stage all `
-  --resume-run <run-id>
+```bash
+--seeds 42,123,2026        # override the config's seed list
+--branch results/guardian/pilot-3seed   # default is results/guardian/<run-name>
+--heartbeat-seconds 300    # status re-upload interval while a seed runs
+--dry-run                  # print the plan and exit
 ```
 
-The saved configuration must match the checkpoint. Google Colab and Kaggle
-orchestration notebooks are in [notebooks/](notebooks/). Colab mounts Drive for
-persistent checkpoints; Kaggle reads attached data from `/kaggle/input` and
-writes results under `/kaggle/working`.
+To resume after a dead session, just run the same command again. It
+reads `guardian-status.json` from the branch and skips the seeds that
+are already there:
 
-## Metrics and protocols
+```
+[guardian] resuming: seeds already done on GitHub: ['42']
+[guardian] seed 42: already done on GitHub — skipping
+```
 
-The primary metrics are binary macro-F1, attack recall, and false-positive
-rate (FPR). Results also include accuracy, precision, attack F1, FNR,
-specificity, balanced accuracy, MCC, ROC-AUC, and PR-AUC where defined.
-Labels are `0 = benign` and `1 = attack`; FPR is false benign alarms divided by
-all benign examples. Results are reported per dataset and by simulated client
-test partition. See [methodology](docs/METHODOLOGY.md),
-[experiment design](docs/EXPERIMENTS.md), and [results guide](docs/RESULTS_GUIDE.md).
+## Where results land
 
-## Project map
+- Branch `results/guardian/<run-name>` in the repo.
+- One zip per seed: `results/guardian/<run-name>-seed-<seed>-<run-id>.zip`.
+- `guardian-status.json` at the branch root, updated after every seed
+  and every heartbeat.
 
-- `src/flids/`: configuration, data, preprocessing, training, federation,
-  evaluation, runtime, orchestration, and reports.
-- `configs/`: primary study, dataset label/source metadata, and smoke settings.
-- `scripts/`: CLI entry points for audit, preparation, experiment execution,
-  evaluation, and reporting.
-- `tests/`: focused unit and integration tests.
-- `notebooks/`: Colab and Kaggle orchestration notebooks.
-- `docs/`: dataset, methodology, reproducibility, results, and repository
-  documentation.
+## Tested
 
-## Responsible interpretation
+Kill/resume test with a dummy runner (28 s per seed, same CLI shape as
+`run_experiments.py`), 3 seeds, sandbox, 4 Dec 2026:
 
-Federated learning here is an in-process simulation. Communication volume is
-an estimate based on model-state bytes and does not include protocol overhead;
-no privacy guarantee is measured. A dataset-specific split can still contain
-capture, device, or temporal dependence. Report the exact source version,
-preprocessing, split method, client partition, seeds, and limitations.
+- Kill test: SIGTERM mid-seed-2 training. Remote status showed
+  `seeds_done: ['11']`, `current_seed: 22`; seed 11's zip was on the
+  branch, seed 22 had none. Nothing was lost that had already finished.
+- Resume test: the next run printed `resuming: seeds already done on
+  GitHub: ['11']`, skipped seed 11, finished seeds 22 and 33, and ended
+  with `done. seeds on GitHub: ['11', '22', '33']` — all three zips on
+  the branch (commits `6aea9ef8`, `4d79e697`, `6aaa5782`).
+- The first full run also proved the upload path end to end: three
+  dummy-seed zips landed on the throwaway test branch before it was
+  deleted.
+
+The dummy runner and the test logs live in `tests/` (`dummy_runner.py`,
+`test-config.yaml`, `guardian-verify-kill.log`,
+`guardian-verify-resume.log`).

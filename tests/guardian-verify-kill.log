@@ -1,0 +1,22 @@
+[guardian] seeds from config: [11, 22, 33]
+[guardian] note: GITHUB_TOKEN is not set; trying the stored connector token (works in the sandbox, not on Kaggle)
+[guardian] GitHub auth: stored connector token (sandbox mode)
+[guardian] branch results/guardian/guardian-verify does not exist yet; creating from main
+[guardian] branch results/guardian/guardian-verify created from main 3aea8345a2ba
+[guardian]   blob guardian-status.json (516 B) sha 6f56e753ac74
+[guardian] started new run guardian-verify on branch results/guardian/guardian-verify
+[guardian]   blob guardian-status.json (539 B) sha 36cd23b74053
+[guardian] seed 11: starting (attempt 1)
+[guardian] seed 11: /usr/bin/python3 tests/dummy_runner.py --config tests/test-config.yaml --stage all --set reproducibility.seeds=[11]
+[guardian]   blob guardian-status.json (539 B) sha 87eccac8bc95
+[guardian] heartbeat uploaded
+[guardian] seed 11: finished, run_id 20261204T061318Z-5aa6803d
+[guardian] seed 11: zipped guardian-verify-seed-11-20261204T061318Z-5aa6803d.zip (2901 B)
+[guardian]   blob results/guardian/guardian-verify/guardian-verify-seed-11-20261204T061318Z-5aa6803d.zip (2901 B) sha f6f26d51d908
+[guardian]   blob guardian-status.json (913 B) sha bd45ff02a92e
+[guardian] seed 11: uploaded to results/guardian/guardian-verify commit 6aea9ef8552a
+[guardian]   blob guardian-status.json (911 B) sha eadcbcc4434e
+[guardian] seed 22: starting (attempt 1)
+[guardian] seed 22: /usr/bin/python3 tests/dummy_runner.py --config tests/test-config.yaml --stage all --set reproducibility.seeds=[22]
+[guardian]   blob guardian-status.json (911 B) sha 968158a7c066
+[guardian] heartbeat uploaded
