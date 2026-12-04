@@ -21,7 +21,7 @@ truth; the GitHub copy is the same file, pushed after each update.
 Statuses: DONE / IN PROGRESS / FAILED-then-resolved / PENDING /
 BLOCKED (needs the user).
 
-## Status table (updated 4 Dec 06:42 MST / 13:42 UTC)
+## Status table (updated 4 Dec 06:46 MST / 13:46 UTC)
 
 | Step | Status | Evidence |
 |---|---|---|
@@ -38,7 +38,7 @@ BLOCKED (needs the user).
 | 6. Figures + tables (real runs only) | DONE | Pipeline in sandbox `flids-audit/figures-tables/` (flids_common.py, build_tables.py, build_figures.py, run_all.py + run_all.sh, README.md). Run on BOTH runs via `./run_all.sh`: pilot + trio verification both PASS (recomputed-from-confusion vs framework, tolerance 1e-4); outputs now 23 files (6 figures 300 dpi PNG incl. combined pilot-vs-trio bar chart, test/per-seed/val-series tables CSV+MD+LaTeX for both runs, delta table CSV+MD, verification JSON+MD, RUN_LOG.md). Tables carry FPR + per-class F1 next to macro-F1; no accuracy anywhere. Delta table (pilot → trio): centralized CICIoT +0.0177, DIAD +0.0247; fedavg_iid +0.0173/+0.0300; dataset_based CICIoT −0.2723 (attack recall 0.9106→0.2949); non_iid DIAD −0.0630; fedprox DIAD −0.0662; cross values reproduce exactly (delta 0.0000). 3-seed findings: both cross cells fully collapsed all 3 seeds (F1 benign 0.0000, FPR 1.0000); centralized DIAD macro-F1 trap (F1 benign 0.2164 in trio, FPR 0.7926); dataset-based near-collapsed; local client 1 on DIAD seed-dependent (FPR 0.4253±0.4719 pilot) and local_client_0 large seed variance in trio (DataSense ±0.1950). |
 | 7. Full LaTeX paper (.tex + compiled PDF) | PENDING | Waits on Step 5 results |
 | 8. Explanation PDF (whole work, A-to-Z) | PENDING | Waits on Step 7 |
-| 9. Everything pushed to GitHub | IN PROGRESS | PR #11 + PR #12 open (see below); PR #14 (federated.py fix) open; this tracker pushed as its own PR |
+| 9. Everything pushed to GitHub | IN PROGRESS — results + figures-tables uploaded; paper + explanation PDF pending | PR #11 + PR #12 open (see below); PR #14 (federated.py fix) open, still mergeable True 4 Dec 13:46 UTC. Tracker pushed as its own PR #13 (head cd811d60). 3-seed results uploaded 4 Dec ~13:46 UTC to branch `results/3seed-runs` (commit cc4e4fa6, 36 files, 46,906,507 B, plain blobs, no LFS): results/pilot-3seed/ + results/trio-3seed/ (results.zip, notebook, patch diff each) + results/figures-tables/ (scripts + 23 outputs) + results/3seed-runs-README.md. Verified: remote tree 36/36 files, both zips size-match (pilot 20,614,389; trio 23,815,892). Based on current main HEAD. NOTE: main moved — PR #15 'paper/automated-benchmark' (Shams) merged 4 Dec 12:11:30Z, main now 24d6eef1 (was 3aea8345). PRs #11/#12/#13 mergeable state returned null (GitHub still computing) — recheck before he merges. No PR opened for results/3seed-runs (he opens/merges PRs himself). |
 | Backup: PR #11 + #12 material in sandbox | DONE | Backup complete 3 Dec ~14:02 MST, verified on disk: 8 files (7 branch files + README) at `~/workspace/flids-audit/backup-pr11-pr12/` (100K total) |
 
 ## Done
@@ -286,6 +286,13 @@ BLOCKED (needs the user).
   no errors, no progress lines yet. Audit Run ID for the re-run:
   20261204T100457Z-cc638a1e. GPU quota 10:24/30 hrs USED. Monitoring
   continues.
+- 4 Dec ~06:46 MST — RESULTS + FIGURES-TABLES ON GITHUB: branch
+  `results/3seed-runs` (commit cc4e4fa6, 36 files, 46,906,507 B, plain
+  blobs, no LFS), verified on GitHub (tree 36/36, both zips size-match).
+  Main moved: PR #15 'paper/automated-benchmark' (Shams) merged 4 Dec
+  12:11:30Z, main now 24d6eef1. PR #14 still mergeable True; PRs
+  #11/#12/#13 mergeable null (GitHub computing) — recheck before merge.
+  Next: Step 7 LaTeX paper, Step 8 explanation PDF.
 - 4 Dec ~06:42 MST — RUN 2 DONE + STEP 5 DONE + STEP 6 DONE: trio re-run
   train finished ~6:30am (3h 24m 38s, Run ID 20261204T100615Z-07f65afa),
   failed_experiments EMPTY, all 3 outputs downloaded via browser
