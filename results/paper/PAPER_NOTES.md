@@ -89,9 +89,12 @@ tables and are flagged here so they can be re-checked:
 
 ## Decisions made while writing
 
-- All 6 figures are used: combined bars + trio val curves + trio
-  collapse in the main text; pilot bars + pilot collapse in an
-  appendix; pilot val curves in the Discussion (stability contrast).
+- All 6 figures are used in the main text: combined bars + pilot bars
+  + trio val curves + trio collapse + pilot collapse; pilot val curves
+  in the Discussion (stability contrast). (4 Dec: the two pilot-only
+  figures were moved out of the appendix into the main text; the
+  appendix was removed. The pilot collapse figure is single-column
+  so it does not float past the references.)
 - The claim in the Introduction/Discussion follows the NEXT_STEPS
   draft's candidate claim because the data supports it; the paper
   does not present the draft as a decision.

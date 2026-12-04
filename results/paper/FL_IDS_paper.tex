@@ -338,6 +338,7 @@ Table~\ref{tab:test-3seed-trio} the trio. Table~\ref{tab:delta}
 compares them. Figure~\ref{fig:bars} shows the same comparison as
 bars, with a mark on every cell whose false positive rate is above
 0.95 --- a cell that predicts attack for nearly every test example.
+Figure~\ref{fig:bars-pilot} shows the pilot half alone.
 
 \input{tables/table_test_3seed_pilot.tex}
 
@@ -387,6 +388,13 @@ Cross DataSense 2025$\to$DIAD 2024 & DIAD 2024 & --- & 0.1658 & --- & --- & 0.09
 \includegraphics[width=\textwidth]{figures/fig_test_bars_pilot_vs_trio.png}
 \caption{Test macro-F1 by experiment and dataset, pilot vs trio (3 seeds, mean $\pm$ 1 std). \textbf{$\times$} marks a cell with FPR $> 0.95$: the cell predicts attack for nearly every test example. FA = FedAvg, FP = FedProx, DB = dataset-based, LC = local client, C = CICIoT2023, D = DIAD 2024, S = DataSense 2025.}
 \label{fig:bars}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_test_bars_pilot.png}
+\caption{Test macro-F1 by experiment and dataset, pilot only (3 seeds, mean $\pm$ 1 std). \textbf{$\times$} marks a cell with FPR $> 0.95$.}
+\label{fig:bars-pilot}
 \end{figure*}
 
 \textbf{Pooled methods hold up.} Centralised, FedAvg-IID,
@@ -469,6 +477,13 @@ different behaviours.
 \label{fig:collapse-trio}
 \end{figure*}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_collapse_pilot.png}
+\caption{Collapse evidence, pilot (3 seeds, mean $\pm$ 1 std). A cell at 1.0 predicts attack for every test example.}
+\label{fig:collapse-pilot}
+\end{figure}
+
 \section{Discussion}
 \label{sec:discussion}
 
@@ -482,7 +497,9 @@ class 0 on those test sets: cross CICIoT2023$\to$DIAD predicts
 attack for all 59,834 DIAD test examples, cross
 CICIoT2023$\to$DataSense for all 29,485, and FedAvg-non-IID on DIAD
 and local client 2 on DIAD do the same. That is why the same
-macro-F1 values repeat exactly. For an all-attack predictor,
+macro-F1 values repeat exactly. The pilot's collapse figure
+(Fig.~\ref{fig:collapse-pilot}) shows the same two collapsed cross
+cells in the control. For an all-attack predictor,
 macro-F1 is fixed by the test label distribution alone: F1 benign is
 0, and F1 attack is $2N_{\text{attack}} / (2N_{\text{attack}} +
 N_{\text{benign}})$. On the DIAD test set (58,982 attack, 852
@@ -559,7 +576,7 @@ cross-dataset transfer, because there is none to claim. What would
 change our mind is a representation-level fix --- per-dataset input
 adapters, or re-aggregating the flow datasets into windows so all
 three genuinely measure the same thing --- and that is future work,
-not this paper. Two checks from our own discussion draft remain
+not this paper. Two checks from our own discussion draft~\cite{nextsteps} remain
 open: a native-features vs shared-features comparison on
 CICIoT2023+DIAD, which would separate the cost of the feature cut
 from the cost of the mapping, and an unseen-domain test on
@@ -616,93 +633,7 @@ that macro-F1 without the false positive rate will hide the failure.
 The next step is a representation-level fix, not a bigger version of
 the same mapping.
 
-\appendix
-\section{Supplementary Figures}
-
-The two pilot-only figures are kept here so the main text stays
-readable. The pilot's collapse figure shows the same two collapsed
-cross cells as the trio's, and the pilot bar chart is the control
-half of Fig.~\ref{fig:bars}.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.9\textwidth]{figures/fig_test_bars_pilot.png}
-\caption{Test macro-F1 by experiment and dataset, pilot only (3 seeds, mean $\pm$ 1 std). \textbf{$\times$} marks a cell with FPR $> 0.95$.}
-\label{fig:bars-pilot}
-\end{figure*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.8\textwidth]{figures/fig_collapse_pilot.png}
-\caption{Collapse evidence, pilot (3 seeds, mean $\pm$ 1 std). A cell at 1.0 predicts attack for every test example.}
-\label{fig:collapse-pilot}
-\end{figure*}
-
-\begin{thebibliography}{99}
-
-% TODO: full citation details (titles, DOIs) for [2]-[4] still to verify
-% before submission. Do not invent them.
-\bibitem{sara-shs}
-Berguiga et al., ``SARA-SHS: Secure adjacent-ring aggregation for
-federated learning in the Internet of Medical Things,'' \emph{Internet
-of Things}, vol.~40, Nov. 2026. DOI:
-\url{https://doi.org/10.1016/j.iot.2026.102101}
-
-\bibitem{bilal2026}
-Bilal et al., ``Federated learning on Edge-IIoTset, CICIoT2023 and
-TII-SSRC-23,'' \emph{Scientific Reports}, 2026.
-% TODO: title and DOI to verify.
-
-\bibitem{odeh2026}
-Odeh et al., ``Reinforcement learning on CICIoT2023 and DIAD,''
-2026. % TODO: venue, title and DOI to verify.
-
-\bibitem{diad-audit}
-``DIAD protocol audit: sampling and splitting,'' \emph{IIETA}, 2026.
-% TODO: authors, title and DOI to verify.
-
-\bibitem{mcmahan2017}
-B.~McMahan, E.~Moore, D.~Ramage, S.~Hampson, and B.~Ag\"uera y Arcas,
-``Communication-efficient learning of deep networks from decentralized
-data,'' in \emph{Proc. AISTATS}, 2017, pp.~1273--1282.
-arXiv:1602.05629.
-
-\bibitem{li2020fedprox}
-T.~Li, A.~K. Sahu, M.~Zaheer, M.~Sanjabi, A.~Talwalkar, and
-V.~Smith, ``Federated optimization in heterogeneous networks,'' in
-\emph{Proc. MLSys}, 2020. arXiv:1812.06127.
-
-\bibitem{ciciot2023}
-Canadian Institute for Cybersecurity, ``CICIoT2023 dataset,''
-University of New Brunswick. [Online]. Available:
-\url{https://cicresearch.ca/IOTDataset/CIC_IOT_Dataset2023/browse.php}
-
-\bibitem{ciciot2023-hf}
-``CIC-IoT-2023-neto-full (Hugging Face mirror of CICIoT2023).''
-[Online]. Available:
-\url{https://huggingface.co/datasets/singhsachin82736/CIC-IoT-2023-neto-full}
-
-\bibitem{diad2024}
-Canadian Institute for Cybersecurity, ``CIC IoT-DIAD Dataset 2024,''
-University of New Brunswick. [Online]. Available:
-\url{https://cicresearch.ca/IOTDataset/CIC-IoT-IDAD-Dataset-2024/browse.php}
-
-\bibitem{datasense2025}
-Canadian Institute for Cybersecurity, ``DataSense / CIC-IIoT-2025
-dataset,'' University of New Brunswick. [Online]. Available:
-\url{https://cicresearch.ca/IOTDataset/Datasense/browse.php}
-
-\bibitem{flids-repo}
-M.~Islam and M.~S. Shams, ``FL-IDS: Federated learning for IoT/IIoT
-intrusion detection,'' GitHub repository, 2026. [Online]. Available:
-\url{https://github.com/montaherul2/FL-IDS}
-
-\bibitem{nextsteps}
-M.~S. Shams, ``Next steps --- discussion draft,'' FL-IDS repository,
-\emph{docs/NEXT\_STEPS.md}, Dec. 2026. Internal discussion draft, not
-a decision. [Online]. Available:
-\url{https://github.com/montaherul2/FL-IDS/blob/main/docs/NEXT_STEPS.md}
-
-\end{thebibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
 
 \end{document}
