@@ -17,7 +17,7 @@
 
 \title{FL-IDS: The Whole Story\\[4pt]
 \large An A-to-Z explanation of everything we did, why we did it,\\ and what the results actually mean}
-\author{Montaherul Islam \\ (written for me, by Muse, 4 December 2026)}
+\author{Montaherul Islam}
 \date{4 December 2026}
 
 \begin{document}
@@ -117,7 +117,7 @@ The honest result of the mapping is thinner than the ``18 of 28'' headline sugge
 \subsection{Why Kaggle T4, not the sandbox CPU}
 I measured the sandbox CPU first (torch 2.8.0+cpu, about 12,500 examples/second): a single-seed pilot would take about 2.7 hours, the full 3-seed pilot about 8 hours, and everything together about 30 hours. On Kaggle's free T4 the same work was estimated about 4x faster. He decided on 3 December that heavy training moves to Kaggle T4, and the sandbox keeps only the light work: mapping, audit, figures, tables, the paper, this PDF, and GitHub pushes. He approved 3–4 days of background runtime. The actual Kaggle times turned out to be: pilot 1-seed 53.2 minutes, trio 1-seed 67.5 minutes, pilot 3-seed 2h 56m, trio 3-seed 3h 24m. The sandbox estimate would have been roughly 4x longer.
 
-One rule that mattered all through: Kaggle work stays on \textbf{one single tab} in his own device browser (Muntahirul profile, FL-IDS account Chatgptgo20268 — verified NOT the GovReport account montaherulislam). He opens Kaggle, Muse runs the notebooks there, he does not run them himself. A duplicate tab was opened once by mistake on 2 December and closed after he corrected it twice.
+One rule that mattered all through: Kaggle work stays on \textbf{one single tab} in his own device browser (Muntahirul profile, FL-IDS account Chatgptgo20268 — verified NOT the GovReport account montaherulislam). He opens Kaggle, the notebooks run there, he does not run them himself. A duplicate tab was opened once by mistake on 2 December and closed after he corrected it twice.
 
 \subsection{Why 3 seeds, why macro-F1, why class weights}
 Three seeds (42, 123, 2026) because a single seed is one draw. The single-seed comparison already warned that no difference smaller than about 0.03 should be treated as real. The 3-seed runs give mean $\pm$ std, so we can tell what reproduces and what was luck. And it turned out to matter: the cross-dataset collapses reproduced exactly across all three seeds, while some local-client numbers turned out to be seed-dependent (Section 5).
@@ -391,7 +391,7 @@ Both runs' verification passed (recomputed-from-confusion vs framework, toleranc
 \item \textbf{Author list confirmation.} The paper lists only Montaherul Islam (first) and Mohammad Shamsuddoha Shams (second). Two other team members' names are not recorded anywhere I could read. Do not submit until he confirms the final author list. Shams's affiliation is a placeholder (IIUC) and author emails are missing.
 \item \textbf{References [2]–[4] details.} Bilal et al.\ (2026), Odeh et al.\ (2026) and the DIAD protocol audit (IIETA 2026) need their titles and DOIs verified.
 \item \textbf{Venue choice + submission.} None chosen. The paper is venue-agnostic IEEE conference format; page limit and template tweaks come after the venue choice. He declined a venue search on 3 December and said he will add the venue himself later.
-\item \textbf{Overleaf decision.} The paper lives in the sandbox as \texttt{.tex} + PDF. If he wants it on Overleaf, either Muse makes the project in his browser or he uploads the files himself — his call, asked on 4 December.
+\item \textbf{Overleaf decision.} The paper lives in the sandbox as \texttt{.tex} + PDF. If he wants it on Overleaf, either the project is made in his browser or he uploads the files himself — his call, asked on 4 December.
 \item \textbf{Optional, not required:} the post-hoc checkpoint check (re-evaluate round-20 vs best-round checkpoints from the results zips), per-round per-client metrics in a follow-up run, and Option C (re-aggregation into 1-second windows) if a reviewer asks for it. None of these block submission of the current paper — but the checkpoint question is the one a reviewer is most likely to ask, so it is worth doing if time allows.
 \end{enumerate}
 
