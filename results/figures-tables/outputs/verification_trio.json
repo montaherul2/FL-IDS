@@ -1,0 +1,62 @@
+{
+  "run": "trio",
+  "run_id": "20261204T100615Z-07f65afa",
+  "seeds": [
+    42,
+    123,
+    2026
+  ],
+  "tolerance": 0.0001,
+  "checks": [
+    {
+      "comparison": "per-seed macro_f1: confusion recount vs per_dataset_metrics.csv",
+      "n": 90,
+      "max_abs_diff": 8.326672684688674e-17,
+      "pass": true
+    },
+    {
+      "comparison": "per-seed fpr: confusion recount vs per_dataset_metrics.csv",
+      "n": 90,
+      "max_abs_diff": 1.1102230246251565e-16,
+      "pass": true
+    },
+    {
+      "comparison": "per-seed f1_attack: confusion recount vs per_dataset_metrics.csv",
+      "n": 90,
+      "max_abs_diff": 1.1102230246251565e-16,
+      "pass": true
+    },
+    {
+      "comparison": "aggregated macro_f1 mean: recomputed vs experiment_summary.csv",
+      "n": 30,
+      "max_abs_diff": 1.1102230246251565e-16,
+      "pass": true
+    },
+    {
+      "comparison": "aggregated fpr mean: recomputed vs experiment_summary.csv",
+      "n": 30,
+      "max_abs_diff": 1.1102230246251565e-16,
+      "pass": true
+    },
+    {
+      "comparison": "aggregated attack_recall mean: recomputed vs experiment_summary.csv",
+      "n": 30,
+      "max_abs_diff": 2.220446049250313e-16,
+      "pass": true
+    },
+    {
+      "comparison": "aggregated macro_f1 std (sample, ddof=1): recomputed vs experiment_summary.csv",
+      "n": 30,
+      "max_abs_diff": 6.798699777552591e-17,
+      "pass": true
+    },
+    {
+      "comparison": "failed_experiments.csv row count (must be 0)",
+      "n": 1,
+      "max_abs_diff": 0.0,
+      "pass": true
+    }
+  ],
+  "mismatches": [],
+  "verdict": "PASS"
+}
