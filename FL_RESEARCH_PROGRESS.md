@@ -35,7 +35,7 @@ BLOCKED (needs the user).
 | 3. Trio run, 1 seed | PENDING | Waits on pilot (Step 1); runs from PR #12 branch on Kaggle |
 | 4. Trio vs control comparison | PENDING | Waits on Steps 1 + 3 |
 | 5. Full 3-seed runs (pilot + trio, seeds 42/123/2026) | PENDING | Waits on single-seed validation; Kaggle T4 |
-| 6. Figures + tables (real runs only) | PENDING | Waits on Kaggle outputs in sandbox |
+| 6. Figures + tables (real runs only) | IN PROGRESS — pipeline built + verified on Run 1; Run 2 data pending | Pipeline in sandbox `flids-audit/figures-tables/` (flids_common.py, build_tables.py, build_figures.py, run_all.py + run_all.sh, README.md). Run on Run 1 3-seed data: 11 pilot outputs (3 figures 300 dpi PNG, test/per-seed/val-series tables CSV+MD+LaTeX, verification JSON+MD, RUN_LOG.md). Verification: all 8 checks PASS, recomputed-from-confusion vs framework max |diff| ~1e-16; every known number reproduced exactly (centralized 0.8416±0.0026 / 0.5781±0.0028 etc.). Tables carry FPR + per-class F1 next to macro-F1; no accuracy anywhere. New findings from the 3-seed recount: both cross cells fully collapsed all 3 seeds (F1 benign 0.0000, FPR 1.0000); centralized DIAD macro-F1 trap (F1 benign only 0.2068); dataset-based near-collapsed (CICIoT F1 benign 0.0656, FPR 0.8423; DIAD 0.0640, FPR 0.9253); local client 1 on DIAD seed-dependent (FPR 0.4253±0.4719) — worth a line in the discussion. When Run 2 lands: extract zip to `trio-results/3seed/extracted`, then one command `cd ~/workspace/flids-audit/figures-tables && ./run_all.sh` regenerates everything incl. delta table + combined bar chart (two-run path dry-tested with a stand-in, then deleted). |
 | 7. Full LaTeX paper (.tex + compiled PDF) | PENDING | Waits on Step 5 results |
 | 8. Explanation PDF (whole work, A-to-Z) | PENDING | Waits on Step 7 |
 | 9. Everything pushed to GitHub | IN PROGRESS | PR #11 + PR #12 open (see below); PR #14 (federated.py fix) open; this tracker pushed as its own PR |
@@ -286,14 +286,18 @@ BLOCKED (needs the user).
   no errors, no progress lines yet. Audit Run ID for the re-run:
   20261204T100457Z-cc638a1e. GPU quota 10:24/30 hrs USED. Monitoring
   continues.
-- 4 Dec ~05:24 MST — RUN 2 RE-RUN STATUS CHECK: train 2h 18m in,
-  FIRST progress lines visible — fedavg round 1/20 val_macro_f1=0.8071
-  (27.8s), round 2/20 0.8180, no errors. Keep-alive edits at 3:06 /
-  3:31 / 3:57 / 4:17 / 4:38 / 4:58 / 5:22am, no inactivity dialog.
-  GITHUB_TOKEN still attached. GPU quota 12:21/30 hrs USED. Expected
-  finish ~6:30–6:45am. On finish: download ALL outputs + Quick Save
-  trio notebook version, then Steps 6–9 (comparison update, figures +
-  tables, LaTeX paper, explanation PDF, GitHub push) as he instructed.
+- 4 Dec ~05:31 MST — STEP 6 PIPELINE BUILT + VERIFIED ON RUN 1:
+  figures-tables pipeline in sandbox `flids-audit/figures-tables/`
+  (loaders, build_tables.py, build_figures.py, run_all.py/sh, README).
+  11 pilot outputs (3 figures 300 dpi PNG, tables CSV+MD+LaTeX,
+  verification JSON+MD). All 8 verification checks PASS, max |diff|
+  ~1e-16; every known number reproduced exactly. New 3-seed findings:
+  cross cells fully collapsed all 3 seeds (F1 benign 0.0000, FPR
+  1.0000); centralized DIAD F1 benign only 0.2068 (macro-F1 trap);
+  dataset-based near-collapsed; local client 1 on DIAD seed-dependent
+  (FPR 0.4253±0.4719). When Run 2 lands: extract to
+  `trio-results/3seed/extracted`, then `./run_all.sh` regenerates all
+  incl. delta table + combined chart.
 - 3 Dec ~20:40 MST — 3-seed table builder ready in the sandbox
   (`flids-audit/three_seed/build_three_seed_tables.py` + README):
   recomputes mean +/- std from per-seed rows, carries FPR next to
