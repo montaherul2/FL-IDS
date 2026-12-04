@@ -1,0 +1,13 @@
+diff --git a/src/flids/federated.py b/src/flids/federated.py
+index 2e81005..4e56c8b 100644
+--- a/src/flids/federated.py
++++ b/src/flids/federated.py
+@@ -211,7 +211,7 @@ def run_federated(
+     patience = 5
+     tolerance = 1e-4
+     scores = [float(item["macro_f1"]) for item in history if item.get("macro_f1") is not None]
+-    for end in range(patience, len(scores) + 1):
++    for end in range(patience + 1, len(scores) + 1):
+         earlier_best = max(scores[:end - patience])
+         recent_best = max(scores[end - patience:end])
+         if recent_best - earlier_best < tolerance:

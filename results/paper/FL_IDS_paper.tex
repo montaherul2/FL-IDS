@@ -1,0 +1,708 @@
+% FL-IDS conference paper — Step 7
+% Federated intrusion detection across CICIoT2023 + DIAD 2024 + DataSense 2025.
+% Venue-agnostic IEEE conference format. No venue chosen yet.
+% Every number in this file comes from the verified 3-seed tables in
+% ../figures-tables/outputs/ (recomputed from the per-example confusion
+% files). Nothing is invented. See PAPER_NOTES.md for TODOs.
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
+
+% TODO (author list): two other team members' names are not recorded yet.
+% The final author list needs Montaherul's confirmation — do not submit
+% with this author block until he confirms it. Shams's affiliation also
+% needs confirmation (listed under IIUC here as a placeholder).
+\title{Federated Intrusion Detection Across Three IoT Datasets:\\
+Name-Based Harmonisation Does Not Transfer}
+
+\author{
+\IEEEauthorblockN{Montaherul Islam\IEEEauthorrefmark{1}, Mohammad Shamsuddoha Shams\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Department of Computer Science and Engineering,\\
+International Islamic University Chittagong, Chattogram, Bangladesh\\
+% TODO: author emails and Shams's affiliation to confirm.
+}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We run federated learning for intrusion detection with one dataset as
+one client, across three recent IoT/IIoT datasets: CICIoT2023, CIC
+IoT-DIAD 2024 and DataSense (CIC-IIoT-2025). The three datasets do not
+share a feature schema, so we harmonise them with a semantic mapping
+that aligns 14 of 28 canonical features for DataSense and leaves four
+shared features for the trio, all TCP flag counts. We run the same
+setup on CICIoT2023 and DIAD alone as a control, and we repeat every
+experiment over three seeds. The headline result is negative. Pooled
+training is unharmed, but the mapping does not transfer: all six
+cross-dataset directions fail, most of them by collapsing to a
+constant predictor, and the dataset-as-client design is worse in the
+trio than in the control (macro-F1 on CICIoT2023 falls from
+$0.5041 \pm 0.0163$ to $0.2318 \pm 0.0289$). The cause is not the
+federation algorithm. It is the mapping itself: the shared features
+are the same names but different measurements, a 1-second window
+aggregate against a single flow, with a scale gap of roughly
+100--1000$\times$, and each client's scaler is fit on its own data.
+We also show that macro-F1 alone misleads on these test sets: the
+centralised model scores $0.6028$ macro-F1 on DIAD while flagging
+79\% of benign traffic as attacks. Every table in this paper reports
+false positive rate and per-class F1 next to macro-F1, and we never
+report accuracy.
+\end{abstract}
+
+\section{Introduction}
+Federated learning sounds like the right answer for intrusion
+detection across IoT networks. Each network keeps its own traffic,
+nobody shares raw data, and everyone trains one shared model. That is
+the setup we wanted to test. We took three recent datasets from the
+same CIC/UNB family --- CICIoT2023, DIAD 2024 and DataSense 2025 ---
+and treated each one as one client, with a single shared MLP and no
+raw data leaving any client.
+
+The first thing we found is that the three datasets do not even speak
+the same language. Their feature lists barely overlap. A three-way
+intersection of the feature names is empty, and the only way to train
+one model on all three is to map features by name and meaning. We did
+that, carefully, and we ran the two-dataset control next to the trio
+so we could see what the mapping cost. This paper is the report of
+that comparison, and the answer is not the one we hoped for.
+
+Our claim, as far as we could see from the data, is this:
+column-level feature harmonisation, not label heterogeneity, is the
+bottleneck in cross-silo federated intrusion detection. Forcing a
+shared schema costs measurable attack recall, and a window-aggregate
+dataset cannot be mapped to per-flow features without a
+representation-level change. The pooled methods in our runs hold up
+fine. The dataset-as-client design does not, and cross-dataset
+transfer fails in every direction we tried. We report that plainly
+because a negative result with the mechanism spelled out is more
+useful than a positive-looking table that hides it.
+
+Three things shape how we report the numbers. First, the test sets
+are wildly imbalanced: DIAD's test set is 98.6\% attack and
+CICIoT2023's is 97.5\%. On DIAD, a model that predicts ``attack'' for
+every example scores 0.9858 accuracy while detecting nothing, so we
+never report accuracy. Second, macro-F1 alone is not enough either,
+because on a 98.6\%-attack test set it rewards a model that
+over-predicts attack. Every table below carries the false positive
+rate and both per-class F1 scores next to macro-F1. Third, every
+number is a mean $\pm$ standard deviation over three seeds
+(42, 123, 2026), and every value was recomputed from the per-example
+predictions, not copied from a training log.
+
+The rest of the paper runs as follows. Section~\ref{sec:related}
+places us against the closest prior work, including the one study
+that already ran this exact trio in federated learning.
+Section~\ref{sec:datasets} describes the three datasets and their
+splits. Section~\ref{sec:harmonisation} explains the mapping and the
+window-vs-flow difference it hides. Section~\ref{sec:method}
+describes the framework and the experiments. Section~\ref{sec:results}
+gives the results, Section~\ref{sec:discussion} discusses them,
+Section~\ref{sec:limitations} lists what we could not settle, and
+Section~\ref{sec:conclusion} concludes.
+
+\section{Related Work}
+\label{sec:related}
+
+The closest prior work is SARA-SHS by Berguiga~\cite{sara-shs}. To
+the best of our knowledge it is the only study that ran federated
+learning on this exact trio of datasets, with a 1D-CNN, a secure
+adjacent-ring aggregation scheme for the Internet of Medical Things,
+and up to 100 clients, reporting weighted F1 between 98.29\% and
+99.19\%. We cite it as the closest prior work and we frame our
+contribution against it: where SARA-SHS shows federated learning can
+run on these three datasets, we ask whether one shared model trained
+on harmonised features actually transfers between them, and our
+answer is that it does not. One honest caveat: the full text of
+SARA-SHS is paywalled and we have not read it in full yet, so our
+novelty claim rests on the abstract and metadata and needs that
+check before submission.
+
+Bilal et al.~\cite{bilal2026} ran federated learning on a different
+trio --- Edge-IIoTset, CICIoT2023 and TII-SSRC-23 --- so their
+datasets overlap with ours only on CICIoT2023. Odeh et al.~\cite{odeh2026}
+used CICIoT2023 and DIAD together with reinforcement learning, not
+federated learning, and without DataSense. A protocol audit of the
+DIAD dataset~\cite{diad-audit} discusses its sampling and splitting,
+which matters for how far any result on DIAD generalises. The
+federated algorithms themselves are standard: FedAvg~\cite{mcmahan2017}
+and FedProx~\cite{li2020fedprox}.
+
+What is missing, as far as we could see, is a study that treats the
+harmonisation step itself as the thing under test: same framework,
+same model, a two-dataset control next to the trio, and cross-dataset
+evaluation with the false positive rate shown. That is the gap this
+paper fills, and the finding is that the harmonisation step is where
+the design breaks.
+
+\section{Datasets}
+\label{sec:datasets}
+
+All three datasets come from the CIC/UNB ecosystem, which is worth
+saying out loud: they share attack families and collection tooling,
+so they are not three independent domains. Table~\ref{tab:datasets}
+summarises them.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{The three datasets. Splits are stratified 70/10/20 with seed 42; test sizes are the evaluated sizes after duplicate removal.}
+\label{tab:datasets}
+\begin{tabular}{lrrr}
+\toprule
+& CICIoT2023 & DIAD 2024 & DataSense 2025 \\
+\midrule
+Year / kind & 2023, IoT & 2024, IoT & 2025, IIoT \\
+Devices & 105 & 105 & 40 \\
+Attacks & 33 / 7 categ. & same traffic & 50 \\
+Features (native) & 46 & 83 (flow) & 84 (1\,s windows) \\
+Train / val / test & 210k/30k/60k & 210k/30k/60k & 159,033/22,719/45,439 \\
+Evaluated test $n$ & 60,000 & 59,834 & 29,485 \\
+Test attack share & 97.5\% & 98.6\% & 54.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{CICIoT2023}~\cite{ciciot2023} is a 2023 IoT dataset with 105
+devices, 33 attacks in 7 categories and 46 features. We used the
+processed splits from the project repository; the raw data is also
+mirrored on Hugging Face~\cite{ciciot2023-hf}, which we cite as a
+mirror, not as the official source. \textbf{CIC IoT-DIAD
+2024}~\cite{diad2024} covers the same devices, attacks and traffic
+with device IDs and anomaly labels, and 83 flow features. Two things
+about DIAD matter for the rest of this paper. First, its Label column
+is literally the string \texttt{NeedManualLabel} in every row, so
+labels come from the file names, not from the column. Second, its
+training split is 95.7\% \texttt{dos\_ddos} and 1.4\% benign, which
+is why we use class weights and judge by macro-F1. The DIAD Flow
+download is effectively complete at 127 of 132 files; the five
+missing files are broken server copies of TCP\_Flood variants and
+were never re-downloaded. \textbf{DataSense / CIC-IIoT-2025}~\cite{datasense2025}
+is an IIoT dataset with 40 devices, more than 15 sensor types, 50
+attacks and 84 features, over Modbus, MQTT, CoAP and OPC UA. Its
+records are 1-second window aggregates, not flows, and its windows
+overlap, so we use one window only (1\,s, 227,191 rows).
+
+Preparation removed exact duplicate rows before splitting, which
+changes the evaluated test sizes: DataSense lost 80,072 of 227,191
+rows (35.2\%), DIAD lost 1,220 of 300,000, CICIoT2023 lost none.
+That 35.2\% duplicate rate in DataSense is a data-quality fact, not
+a mistake in our pipeline, and we state it here because it shapes
+the test set. All splits are stratified 70/10/20, the scaler is fit
+on the training split only, and every experiment uses the same frozen
+splits, so the pilot and the trio are directly comparable.
+
+One more warning belongs in this section, because it affects what
+our numbers can claim. The frozen splits are random-row splits. We
+did not check for near-duplicate flows across train and test, and we
+could not rebuild time- or session-ordered splits from the staged
+data. Our claims are therefore scoped to this random-row protocol,
+and we say so plainly.
+\section{Harmonisation: Names Are Not Measurements}
+\label{sec:harmonisation}
+
+Before the mapping, the three-way shared-feature intersection is
+empty. DataSense maps zero canonical features on its own;
+CICIoT2023 maps 28 and DIAD maps 68. CICIoT2023 and DIAD share six
+feature names, five of which are usable. The framework's
+compatibility gate refuses a three-dataset run on that basis, and
+that refusal is correct behaviour, not a bug.
+
+We chose semantic mapping with full disclosure (our Decision B):
+map DataSense onto the canonical features by meaning, run the trio,
+and run the two-dataset control next to it, so any harm the mapping
+does shows up in the comparison. Table~\ref{tab:mapping} shows the
+mapping. Fourteen of 28 canonical features get a DataSense source:
+4 strong, 8 defensible, 2 weak. The four derived features (rates and
+byte totals computed from other columns) are recorded but not
+implemented, because the alias table can only map one existing column
+to one canonical name. Nothing was zero-filled to force the trio.
+
+\begin{table*}[t]
+\centering
+\caption{DataSense semantic mapping. Strong: same statistic, only the unit differs. Defensible: same idea, meaning shifts a bit. Weak: a window count standing in for a flow count. Derived features are recorded, not implemented.}
+\label{tab:mapping}
+\begin{tabular}{lll}
+\toprule
+Canonical feature & DataSense source & Verdict \\
+\midrule
+packet\_length\_mean/std/min/max & network\_packet-size\_avg/std/min/max & Strong \\
+flow\_iat\_mean/std & network\_time-delta\_avg/std & Defensible \\
+ack/syn/fin/rst/psh/urg\_count & network\_tcp-flags-\{flag\}\_count & Defensible \\
+total\_fwd/bwd\_packets & network\_packets\_src/dst\_count & Weak \\
+flow\_packets/bytes\_per\_s & computed from counts & Derived \\
+total\_fwd/bwd\_bytes & computed from averages & Derived \\
+flow\_duration & timestamp\_end $-$ timestamp\_start & Dropped \\
+protocol, src/dst\_port & lists of values in a window & No clean map \\
+directional size / IAT & --- & No counterpart \\
+active/idle\_mean & --- & No counterpart \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The honest result is thinner than the ``14 of 28'' headline. The
+audit on the real splits says the three-way shared set is five flag
+counts, and only four survive into training: \texttt{urg\_count} is
+constant 0 in all 210,000 DIAD training rows, so it carries no
+signal and is dropped. The trio therefore trains on four features
+(\texttt{ack\_count}, \texttt{fin\_count}, \texttt{rst\_count},
+\texttt{syn\_count}), all TCP flag counts, while the two-dataset
+control trains on five (those four plus \texttt{flow\_duration}).
+CICIoT2023 has no packet-length or flow-IAT columns at all, so
+DataSense's strong packet-length mappings have nothing to intersect
+with, and \texttt{flow\_duration} drops out of the trio because
+DataSense has no timestamps in the frozen splits.
+
+And here is the catch, which belongs in the methods section and not
+in a footnote. DataSense records are 1-second window aggregates;
+CICIoT2023 and DIAD records are single flows. The mapping aligns
+names, not measurements. \texttt{network\_tcp-flags-syn\_count}
+counts SYN packets across many flows in one window (mean 1,041 in
+the training split), while \texttt{syn\_count} counts SYNs in a
+single flow (mean 7.1 in DIAD, 0.3 in CICIoT2023). Flag-count means
+in DataSense sit around 800--1,400 per window against roughly 0--7
+per flow in the other two datasets: a scale gap of about
+100--1000$\times$. Each client's scaler is fit on its own training
+split only, so the gap is handled numerically, but the semantic gap
+remains. A reviewer who reads only the feature list would miss it.
+The cross-dataset numbers in Section~\ref{sec:results} expose it.
+
+\section{Methodology}
+\label{sec:method}
+
+\textbf{Framework.} We use the \texttt{src/flids} framework built
+for this project~\cite{flids-repo}: config-driven, so the same code
+runs on Kaggle, Colab or locally once the data is downloaded. It
+covers data loading and preparation, federated training (FedAvg,
+FedProx), centralised and local baselines, and reporting. One
+session-only fix was needed during the runs: the convergence check
+crashed on an empty slice (\texttt{max} of an empty list) in the
+first window, so the loop now starts one step later. It is one line
+plus a comment, it changes no training logic, and it is recorded as
+its own fix (PR \#14 in the repository). The Kaggle runs used the
+same fix applied in-session.
+
+\textbf{Model and training.} One shared MLP, hidden widths
+$[128, 64]$, dropout 0.2, learning rate 0.001, batch size 128, 20
+federated rounds, 2 local epochs per round. Centralised training
+runs 40 epochs. FedProx uses $\mu = 0.01$. Class weighting is on.
+The non-IID partitions use a Dirichlet split with $\alpha = 0.5$.
+Experiments are binary: benign against attack. Every run uses the
+same frozen splits and the same seeds: 42, 123 and 2026. We report
+mean $\pm$ standard deviation over the three seeds.
+
+\textbf{Experiments.} Centralised (all data pooled on one machine);
+FedAvg IID (identical client partitions); FedAvg non-IID (Dirichlet
+partitions); FedProx non-IID; FedAvg dataset-based (one dataset is
+one client --- the design this paper is about); one local model per
+client; and cross-dataset evaluation (train on one dataset, test on
+the others). The pilot run has two datasets and therefore two
+Dirichlet clients; the trio has three datasets and three clients, so
+local-client rows are not comparable across runs --- a client index
+refers to a different partition in each run.
+
+\textbf{Metrics.} Macro-F1 is the primary metric, with attack
+recall, false positive rate and both per-class F1 scores reported
+alongside it. We never report accuracy: on DIAD's test set an
+all-attack predictor scores 0.9858 accuracy. Cross-dataset test rows
+are transformed with the source-fitted scaler, which is the
+framework's stated rule and part of the mechanism behind the results
+in Section~\ref{sec:discussion}. Per-round validation is pooled
+across datasets, which we flag as a weakness in
+Section~\ref{sec:limitations} because a pooled number can hide a
+per-dataset collapse.
+
+\textbf{Compute and reproducibility.} All training ran on Kaggle
+free T4 GPUs (T4 x2). The single-seed pilot took 53.2 minutes and
+the single-seed trio 67.5 minutes; the full three-seed pilot took
+2\,h 56\,m 29\,s (run ID 20261204T054309Z-27236ead) and the
+three-seed trio 3\,h 24\,m 38\,s (run ID
+20261204T100615Z-07f65afa). No experiment failed in either three-seed
+run. Configs, code, run outputs, tables and figures are in the
+project repository~\cite{flids-repo}, and every number in the results
+tables was recomputed from the per-example confusion files with a
+verification step that passed for both runs.
+
+\section{Results}
+\label{sec:results}
+
+Table~\ref{tab:test-3seed-pilot} gives the two-dataset control and
+Table~\ref{tab:test-3seed-trio} the trio. Table~\ref{tab:delta}
+compares them. Figure~\ref{fig:bars} shows the same comparison as
+bars, with a mark on every cell whose false positive rate is above
+0.95 --- a cell that predicts attack for nearly every test example.
+
+\input{tables/table_test_3seed_pilot.tex}
+
+\input{tables/table_test_3seed_trio.tex}
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Pilot (2 datasets) vs trio (3 datasets), 3 seeds. $\Delta$ = trio $-$ pilot on the macro-F1 mean. FPR and F1 benign are carried alongside macro-F1: on DIAD's $\sim$98\%-attack test set a macro-F1 gain can hide a collapsing benign class. Local-client rows are not comparable across runs (different partitions).}
+\label{tab:delta}
+\begin{tabular}{llrrrrrr}
+\toprule
+Experiment & Dataset & Pilot & Trio & $\Delta$ macro-F1 & Pilot FPR & Trio FPR & $\Delta$ FPR \\
+\midrule
+Centralized & CICIoT2023 & 0.8416 & 0.8593 & +0.0177 & 0.0094 & 0.0288 & +0.0193 \\
+FedAvg IID & CICIoT2023 & 0.8451 & 0.8624 & +0.0173 & 0.0153 & 0.0443 & +0.0290 \\
+FedAvg non-IID & CICIoT2023 & 0.8429 & 0.8592 & +0.0163 & 0.0126 & 0.2368 & +0.2242 \\
+FedProx non-IID & CICIoT2023 & 0.8434 & 0.8570 & +0.0137 & 0.0189 & 0.2182 & +0.1993 \\
+FedAvg dataset-based & CICIoT2023 & 0.5041 & 0.2318 & $-$0.2723 & 0.8423 & 0.7636 & $-$0.0787 \\
+Local client 0 & CICIoT2023 & 0.8438 & 0.7804 & $-$0.0634 & 0.0146 & 0.0697 & +0.0551 \\
+Local client 1 & CICIoT2023 & 0.8490 & 0.8467 & $-$0.0023 & 0.0886 & 0.0358 & $-$0.0529 \\
+Cross DIAD$\to$CICIoT2023 & CICIoT2023 & 0.4937 & 0.4937 & +0.0001 & 1.0000 & 1.0000 & +0.0000 \\
+Centralized & DIAD 2024 & 0.5781 & 0.6028 & +0.0247 & 0.1279 & 0.7926 & +0.6647 \\
+FedAvg IID & DIAD 2024 & 0.5720 & 0.6019 & +0.0300 & 0.1440 & 0.7950 & +0.6510 \\
+FedAvg non-IID & DIAD 2024 & 0.5693 & 0.5062 & $-$0.0630 & 0.1444 & 0.9887 & +0.8443 \\
+FedProx non-IID & DIAD 2024 & 0.5636 & 0.4974 & $-$0.0662 & 0.1518 & 0.9988 & +0.8470 \\
+FedAvg dataset-based & DIAD 2024 & 0.5240 & 0.5081 & $-$0.0160 & 0.9253 & 0.9664 & +0.0411 \\
+Local client 0 & DIAD 2024 & 0.5750 & 0.5035 & $-$0.0715 & 0.1467 & 0.5837 & +0.4370 \\
+Local client 1 & DIAD 2024 & 0.5568 & 0.4992 & $-$0.0576 & 0.4253 & 0.3013 & $-$0.1240 \\
+Cross CICIoT2023$\to$DIAD 2024 & DIAD 2024 & 0.4964 & 0.4964 & +0.0000 & 1.0000 & 1.0000 & +0.0000 \\
+Centralized & DataSense 2025 & --- & 0.7215 & --- & --- & 0.0068 & --- \\
+FedAvg IID & DataSense 2025 & --- & 0.6718 & --- & --- & 0.0025 & --- \\
+FedAvg non-IID & DataSense 2025 & --- & 0.6690 & --- & --- & 0.0027 & --- \\
+FedProx non-IID & DataSense 2025 & --- & 0.5883 & --- & --- & 0.0002 & --- \\
+FedAvg dataset-based & DataSense 2025 & --- & 0.4173 & --- & --- & 0.3367 & --- \\
+Cross CICIoT2023$\to$DataSense 2025 & DataSense 2025 & --- & 0.3534 & --- & --- & 1.0000 & --- \\
+Cross DIAD 2024$\to$DataSense 2025 & DataSense 2025 & --- & 0.3481 & --- & --- & 1.0000 & --- \\
+Cross DataSense 2025$\to$CICIoT2023 & CICIoT2023 & --- & 0.0185 & --- & --- & 0.9312 & --- \\
+Cross DataSense 2025$\to$DIAD 2024 & DIAD 2024 & --- & 0.1658 & --- & --- & 0.0947 & --- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_test_bars_pilot_vs_trio.png}
+\caption{Test macro-F1 by experiment and dataset, pilot vs trio (3 seeds, mean $\pm$ 1 std). \textbf{$\times$} marks a cell with FPR $> 0.95$: the cell predicts attack for nearly every test example. FA = FedAvg, FP = FedProx, DB = dataset-based, LC = local client, C = CICIoT2023, D = DIAD 2024, S = DataSense 2025.}
+\label{fig:bars}
+\end{figure*}
+
+\textbf{Pooled methods hold up.} Centralised, FedAvg-IID,
+FedAvg-non-IID and FedProx all score slightly better on CICIoT2023
+and DIAD in the trio than in the pilot: centralised CICIoT2023
+$0.8416 \to 0.8593$ (+0.0177), DIAD $0.5781 \to 0.6028$ (+0.0247),
+FedAvg-IID $0.8451 \to 0.8624$ and $0.5720 \to 0.6019$. Two cautions
+before calling that a win. The trio's pooled training set also grew
+by roughly a quarter (DataSense's 102,856 training rows joined a pool
+of about 419,000), so the gain cannot be credited to the feature
+change alone. And the
+DIAD gains are not what they look like --- see the macro-F1 trap
+below. The honest reading is that adding DataSense did no visible
+harm to pooled training.
+
+\textbf{The dataset-as-client design is the weakest result in both
+runs, and much weaker in the trio.} FedAvg dataset-based on
+CICIoT2023 falls from $0.5041 \pm 0.0163$ in the pilot to
+$0.2318 \pm 0.0289$ in the trio ($-$0.2723). Its attack recall falls
+from 0.9106 to 0.2949: the trio's shared model predicts benign for
+most CICIoT2023 test examples while predicting attack for nearly
+every DIAD and DataSense example. On DIAD the same experiment is
+nearly unchanged ($0.5240 \to 0.5081$), but only because it was
+already a near-all-attack model in the pilot (FPR 0.9253). On
+DataSense it scores $0.4173 \pm 0.1400$ with a standard deviation
+that is itself a warning.
+
+\textbf{Cross-dataset transfer fails in every direction.} The
+pilot's two cross directions were already collapsed (0.4964 and
+0.4937, both all-attack). The trio adds four more directions and
+none of them works: CICIoT2023$\to$DataSense 0.3534 and
+DIAD$\to$DataSense 0.3481 (all-attack or near it),
+DataSense$\to$CICIoT2023 0.0185 and DataSense$\to$DIAD 0.1658
+(mostly-benign). The two cross values shared with the pilot
+reproduce exactly across all three seeds (0.4964 and 0.4937, standard
+deviation 0.0000), which is not agreement between models --- it is
+the fingerprint of a constant predictor, as Section~\ref{sec:discussion}
+shows.
+
+\textbf{The macro-F1 trap, in numbers.} Centralised DIAD rises from
+$0.5781 \pm 0.0028$ to $0.6028 \pm 0.0040$ while its FPR rises from
+0.1279 to 0.7926: the trio model predicts attack for 98.7\% of DIAD
+test examples. FedAvg-IID on DIAD shows the same pattern ($0.5720
+\to 0.6019$, FPR $0.1440 \to 0.7950$). On a test set that is 98.6\%
+attack, attack-class F1 dominates the average, so a model that
+catches more attacks while collapsing on benign examples scores
+higher. The benign F1 tells the real story: 0.2164 for centralised
+DIAD in the trio, against 0.7279 on CICIoT2023. DataSense, the only
+test set close to balanced (54.6\% attack), is also the only one
+where macro-F1 behaves normally.
+
+\textbf{Seed variance is itself a finding.} Most pooled numbers are
+stable across seeds (standard deviations around 0.001--0.006), but
+the local models are not. Local client 0 in the trio has standard
+deviation $\pm$0.1950 on DataSense and $\pm$0.1374 on CICIoT2023.
+Local client 1 on DIAD in the pilot has FPR $0.4253 \pm 0.4719$:
+some seeds collapse and others do not. Cross DataSense$\to$DIAD is
+$0.1658 \pm 0.1842$. Where the standard deviation is that large, the
+mean is not a property of the method; it is an average over
+different behaviours.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_val_curves_trio.png}
+\caption{Pooled validation macro-F1 by round, trio (3 seeds, mean $\pm$ 1 std). The per-round metric is pooled across datasets, so it hides per-dataset collapse; read it next to the test tables.}
+\label{fig:val-trio}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_val_curves_pilot.png}
+\caption{Pooled validation macro-F1 by round, pilot (3 seeds, mean $\pm$ 1 std). The pilot's series are stable; the trio's are not (Fig.~\ref{fig:val-trio}).}
+\label{fig:val-pilot}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/fig_collapse_trio.png}
+\caption{Collapse evidence, trio (3 seeds, mean $\pm$ 1 std). Left: share of test examples predicted as attack. Right: false positive rate. A cell at 1.0 predicts attack for every test example (recall 1.0, FPR 1.0, F1 benign 0).}
+\label{fig:collapse-trio}
+\end{figure*}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{The collapse is real, not a metrics bug.} We recounted
+every per-example confusion file and recomputed macro-F1 from the
+2$\times$2 table. In the single-seed runs the recomputation matches
+the reported summaries to four decimals in all 46 files, and the
+three-seed verification passed for both runs. The models in
+Fig.~\ref{fig:collapse-trio} that sit at 1.0 literally never output
+class 0 on those test sets: cross CICIoT2023$\to$DIAD predicts
+attack for all 59,834 DIAD test examples, cross
+CICIoT2023$\to$DataSense for all 29,485, and FedAvg-non-IID on DIAD
+and local client 2 on DIAD do the same. That is why the same
+macro-F1 values repeat exactly. For an all-attack predictor,
+macro-F1 is fixed by the test label distribution alone: F1 benign is
+0, and F1 attack is $2N_{\text{attack}} / (2N_{\text{attack}} +
+N_{\text{benign}})$. On the DIAD test set (58,982 attack, 852
+benign) that is exactly 0.4964; on DataSense (16,113 / 13,372) it is
+0.3534; on CICIoT2023 (58,518 / 1,482) it is 0.4937. Any all-attack
+predictor, on any run, on that test set, gets exactly that number.
+The repeats are a fingerprint of collapse, not agreement between
+models. The pilot's two cross directions were already collapsed the
+same way; the trio extended the failure, it did not introduce it.
+
+\textbf{The mechanism is the scale gap, and the direction of the
+collapse proves it.} A flow-trained model sees DataSense rows as
+enormous standardised values and predicts attack for everything,
+while a window-trained model sees flow rows as near-zero
+standardised values and predicts benign for almost everything. The
+numbers match that prediction in both directions. Flow$\to$window
+collapses to all-attack; window$\to$flow collapses the other way.
+The worst number in either run, DataSense$\to$CICIoT2023 at
+$0.0185 \pm 0.0053$, is the mirror image: in the single-seed run the
+DataSense-trained model caught 817 of 58,518 attacks (recall 0.0140)
+while flagging 1,364 of 1,482 benign examples as attacks. It predicts
+benign for 96.4\% of the test set. The framework fits each client's
+scaler on its own training split and transforms cross-dataset test
+rows with the source-fitted scaler, so the scale gap is baked into
+the evaluation, not just the training. This is what ``same names,
+different measurements'' costs in practice.
+
+\textbf{The non-IID instability reproduces across seeds.} The
+single-seed trio series for FedAvg-non-IID flip-flopped between a
+collapsed regime (macro-F1 0.51--0.54) and a sane one (0.80--0.87).
+The three-seed series (Fig.~\ref{fig:val-trio}) shows the same
+flipping, and the per-round standard deviation says the flip is
+seed-dependent: in the low rounds the standard deviation is
+$\pm$0.17--0.19, in the high rounds it is $\pm$0.001--0.017. Some
+seeds flip at a given round and others do not. FedProx settles after
+round 8 at about 0.82, which suggests the proximal term damps the
+oscillation, but its per-dataset test numbers on DIAD are still
+collapsed (macro-F1 $0.4974 \pm 0.0021$, FPR 0.9988), so a stable
+pooled validation curve is not the same as a working model. The
+dataset-based trio series starts collapsed (rounds 1--5, FPR 1.0)
+and ends at $0.4800 \pm 0.0967$ in round 20. In the single-seed trio
+it peaked at 0.7260 in round 11 with FPR 0.1399 and then fell apart
+to 0.3686 by round 20 --- so the test numbers sit in the collapsed
+regime, not the round-11 regime. The pilot's series
+(Fig.~\ref{fig:val-pilot}) are stable throughout, which fits the
+partition story: the pilot's two Dirichlet clients agree (both about
+98\% attack), while in the seed-42 trio partitions client 2 holds
+81.7\% of the training data at 99.2\% attack and client 0 is 89.6\%
+benign. We cannot prove
+the per-round mechanism from these files --- no per-round,
+per-client metrics were staged --- but the tug-of-war between those
+two pulls is the explanation consistent with everything we have.
+
+\textbf{Pooled validation hides the collapse.} The pooled validation
+macro-F1 for FedAvg-non-IID in the trio is 0.8420 at round 20. The
+mean of its three per-dataset test macro-F1s is 0.6781 and the worst
+is 0.5062. The pooled number looks excellent while one whole dataset
+is a constant predictor, because it is dominated by DataSense's
+13,372 benign examples against DIAD's 852. The same masking holds
+for centralised and FedAvg-IID. Any paper in this area that reports
+a pooled number without its per-dataset breakdown is hiding exactly
+the failure a reader needs to see.
+
+\textbf{What this means for the claim.} The mapping works
+mechanically: three datasets train together, the audit passes, no
+stage fails, and pooled training is unharmed. But the contribution
+is a negative one. Name-based harmonisation across a window-vs-flow
+gap does not transfer, and the dataset-as-client design is worse
+with the trio than without it. The pooled gains of +0.01--0.03 are
+small, confounded by roughly a quarter more training data, and
+undermined by the false positive rate rises that come with them. We do not claim the
+trio is better than the control, and we do not claim any
+cross-dataset transfer, because there is none to claim. What would
+change our mind is a representation-level fix --- per-dataset input
+adapters, or re-aggregating the flow datasets into windows so all
+three genuinely measure the same thing --- and that is future work,
+not this paper. Two checks from our own discussion draft remain
+open: a native-features vs shared-features comparison on
+CICIoT2023+DIAD, which would separate the cost of the feature cut
+from the cost of the mapping, and an unseen-domain test on
+Edge-IIoTset, which would test transfer on a dataset that was never
+a client.
+
+\section{Limitations}
+\label{sec:limitations}
+
+We list these plainly, because they bound what the paper can claim.
+
+\begin{itemize}
+\item \textbf{No per-round, per-client metrics.} The oscillation
+in Section~\ref{sec:discussion} is inferred from partition skew and
+two regimes, not proven per round.
+\item \textbf{Pooled validation only.} The per-round metric hides
+per-dataset collapse, and the staged files do not document which
+split it comes from.
+\item \textbf{Evaluated checkpoint not recorded.} Neither the config
+(save every round, no best-checkpoint selection) nor the evaluation
+record says which checkpoint was tested. The test numbers are
+consistent with the final round-20 model, but that is consistency,
+not proof. Best-checkpoint test numbers would be a different paper.
+\item \textbf{One model, four features.} A single MLP on four flag
+counts is a thin shared representation. We did not test whether a
+richer model or more features would transfer better, and we did not
+run the native-features vs shared-features comparison that would
+separate the two costs.
+\item \textbf{Random-row splits.} Near-duplicate flows across train
+and test were not checked, and the DIAD training sample is 300k of
+about 28M raw rows ($\sim$1\%). Our claims are scoped to the
+random-row protocol on these frozen splits.
+\item \textbf{Class weights.} Class weighting is on in the config,
+but we did not verify whether the weights are computed per client
+or globally across concatenated clients. That check is still open.
+\item \textbf{Closest prior work not read in full.} The SARA-SHS
+full text is paywalled; our novelty framing rests on its abstract
+and metadata until that PDF is obtained through the university.
+\end{itemize}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We set out to test federated intrusion detection with one dataset as
+one client across three recent IoT/IIoT datasets, and we built the
+harmonisation the design needed. The mapping works, the pipeline
+works, and pooled training is fine. But the shared model does not
+transfer: every cross-dataset direction fails, the dataset-as-client
+design is worse in the trio than in the control, and the reason is
+in the data itself --- the same feature names measure different
+things at scales 100--1000$\times$ apart. Our finding is that
+harmonisation is the bottleneck, not the federation algorithm, and
+that macro-F1 without the false positive rate will hide the failure.
+The next step is a representation-level fix, not a bigger version of
+the same mapping.
+
+\appendix
+\section{Supplementary Figures}
+
+The two pilot-only figures are kept here so the main text stays
+readable. The pilot's collapse figure shows the same two collapsed
+cross cells as the trio's, and the pilot bar chart is the control
+half of Fig.~\ref{fig:bars}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_test_bars_pilot.png}
+\caption{Test macro-F1 by experiment and dataset, pilot only (3 seeds, mean $\pm$ 1 std). \textbf{$\times$} marks a cell with FPR $> 0.95$.}
+\label{fig:bars-pilot}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fig_collapse_pilot.png}
+\caption{Collapse evidence, pilot (3 seeds, mean $\pm$ 1 std). A cell at 1.0 predicts attack for every test example.}
+\label{fig:collapse-pilot}
+\end{figure*}
+
+\begin{thebibliography}{99}
+
+% TODO: full citation details (titles, DOIs) for [2]-[4] still to verify
+% before submission. Do not invent them.
+\bibitem{sara-shs}
+Berguiga et al., ``SARA-SHS: Secure adjacent-ring aggregation for
+federated learning in the Internet of Medical Things,'' \emph{Internet
+of Things}, vol.~40, Nov. 2026. DOI:
+\url{https://doi.org/10.1016/j.iot.2026.102101}
+
+\bibitem{bilal2026}
+Bilal et al., ``Federated learning on Edge-IIoTset, CICIoT2023 and
+TII-SSRC-23,'' \emph{Scientific Reports}, 2026.
+% TODO: title and DOI to verify.
+
+\bibitem{odeh2026}
+Odeh et al., ``Reinforcement learning on CICIoT2023 and DIAD,''
+2026. % TODO: venue, title and DOI to verify.
+
+\bibitem{diad-audit}
+``DIAD protocol audit: sampling and splitting,'' \emph{IIETA}, 2026.
+% TODO: authors, title and DOI to verify.
+
+\bibitem{mcmahan2017}
+B.~McMahan, E.~Moore, D.~Ramage, S.~Hampson, and B.~Ag\"uera y Arcas,
+``Communication-efficient learning of deep networks from decentralized
+data,'' in \emph{Proc. AISTATS}, 2017, pp.~1273--1282.
+arXiv:1602.05629.
+
+\bibitem{li2020fedprox}
+T.~Li, A.~K. Sahu, M.~Zaheer, M.~Sanjabi, A.~Talwalkar, and
+V.~Smith, ``Federated optimization in heterogeneous networks,'' in
+\emph{Proc. MLSys}, 2020. arXiv:1812.06127.
+
+\bibitem{ciciot2023}
+Canadian Institute for Cybersecurity, ``CICIoT2023 dataset,''
+University of New Brunswick. [Online]. Available:
+\url{https://cicresearch.ca/IOTDataset/CIC_IOT_Dataset2023/browse.php}
+
+\bibitem{ciciot2023-hf}
+``CIC-IoT-2023-neto-full (Hugging Face mirror of CICIoT2023).''
+[Online]. Available:
+\url{https://huggingface.co/datasets/singhsachin82736/CIC-IoT-2023-neto-full}
+
+\bibitem{diad2024}
+Canadian Institute for Cybersecurity, ``CIC IoT-DIAD Dataset 2024,''
+University of New Brunswick. [Online]. Available:
+\url{https://cicresearch.ca/IOTDataset/CIC-IoT-IDAD-Dataset-2024/browse.php}
+
+\bibitem{datasense2025}
+Canadian Institute for Cybersecurity, ``DataSense / CIC-IIoT-2025
+dataset,'' University of New Brunswick. [Online]. Available:
+\url{https://cicresearch.ca/IOTDataset/Datasense/browse.php}
+
+\bibitem{flids-repo}
+M.~Islam and M.~S. Shams, ``FL-IDS: Federated learning for IoT/IIoT
+intrusion detection,'' GitHub repository, 2026. [Online]. Available:
+\url{https://github.com/montaherul2/FL-IDS}
+
+\bibitem{nextsteps}
+M.~S. Shams, ``Next steps --- discussion draft,'' FL-IDS repository,
+\emph{docs/NEXT\_STEPS.md}, Dec. 2026. Internal discussion draft, not
+a decision. [Online]. Available:
+\url{https://github.com/montaherul2/FL-IDS/blob/main/docs/NEXT_STEPS.md}
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,412 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{parskip}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\bangla}[1]{%
+  \begin{quote}\itshape #1\end{quote}}
+
+\title{FL-IDS: The Whole Story\\[4pt]
+\large An A-to-Z explanation of everything we did, why we did it,\\ and what the results actually mean}
+\author{Montaherul Islam \\ (written for me, by Muse, 4 December 2026)}
+\date{4 December 2026}
+
+\begin{document}
+\maketitle
+
+\section*{How to read this document}
+\bangla{Ei document-ta ami nijer jonno likhechi. Ekhane FL-IDS project-e ja ja kora hoise, shob step by step ache: ki korsilam, keno korsilam, ar result ki aslo. Protte k section-er shuru te ekta chhoto Bangla summary ache, tai age Bangla ta pore nilei hobe, tarpor English detail chaile pora jabe.}
+
+This is not the conference paper. The conference paper is
+\texttt{paper/FL\_IDS\_paper.tex} (9 pages, IEEE format). That paper is
+written for reviewers. This document is written for me. It explains the
+whole research in plain words: the datasets, every decision and why I
+took it, every run with its numbers, what the numbers mean, what is
+still not proven, and how anyone can reproduce the whole thing. Every
+number in here comes from the real run files. Nothing is invented. If
+something could not be verified, I say so instead of guessing.
+
+A note on the language: I write in simple English here, the way I
+would explain it to a friend. Some sentences are short. Some are
+longer, because the idea needed more words. That is on purpose.
+
+\section{What the project is, in 10 plain lines}
+\bangla{Ei section-e project-ta ashole ki, sheta 10 ta simple line-e bola ache. Federated learning diye 3 ta alada IoT dataset-e attack dhora — ar kono raw data share na kore.}
+
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+\item We want to detect attacks on IoT and IIoT networks (smart devices, sensors, industrial machines).
+\item We use federated learning (FL): instead of pooling all the data in one place, each client trains locally and only model updates are shared.
+\item We have three datasets, from three different years: CICIoT2023 (2023), CIC IoT-DIAD 2024, and DataSense / CIC-IIoT-2025.
+\item One dataset = one client. So there are three clients, and no raw data is ever shared between them. That is the whole design.
+\item The three datasets do not have the same features. So before any training, we had to harmonise them into one shared feature set.
+\item The model is a single, simple MLP (multi-layer perceptron), hidden layers [128, 64], dropout 0.2. Nothing fancy on purpose — one simple model, so the comparison stays fair.
+\item We ran two setups: a 2-dataset pilot (CICIoT2023 + DIAD) as a control, and the 3-dataset trio. Both with 3 seeds (42, 123, 2026).
+\item We judge everything by macro-F1, with FPR and per-class F1 next to it. Never by accuracy. Section 5 explains why accuracy would lie to us here.
+\item The headline result is negative: the harmonisation works mechanically, but cross-dataset transfer fails everywhere, and dataset-as-client is worse in the trio than in the control.
+\item All the code, results, figures, the paper and this document live in the repo \url{https://github.com/montaherul2/FL-IDS} and in the sandbox. Section 7 tells you exactly where.
+\end{enumerate}
+
+\section{The three datasets}
+\bangla{Ei part-e tin ta dataset niye kotha — kon ta ki, koto boro, kotha theke ana hoise, ar prottek tar alada problem ki. Dataset na bujhle result-o bujha jabe na, tai ei part ta ektu detail-e ache.}
+
+\subsection{CICIoT2023 (2023)}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item From the Canadian Institute for Cybersecurity (CIC), University of New Brunswick: \url{https://cicresearch.ca/IOTDataset/CIC_IOT_Dataset2023/browse.php}
+\item 105 IoT devices, 33 attacks in 7 categories, 46 features. The full mirror we verified has 46,686,579 rows and 34 label values (33 attacks + benign).
+\item We did not use the official download. It kept stalling, so I chose the Hugging Face mirror instead: \url{https://huggingface.co/datasets/singhsachin82736/CIC-IoT-2023-neto-full}. It verified the same day (same row count, same features, attack-class totals matching the README). It is unofficial, so the paper cites it as a mirror, not the official download.
+\item The raw mirror file is 1.63 GB. It is NOT in the repo — that would eat the whole 1 GB free Git LFS quota. The repo has a download script + verification instead.
+\item Frozen processed split in the repo (stratified 70/10/20, seed 42): train 210,000 / validation 30,000 / test 60,000, Parquet, unscaled, native features + harmonized 7-label + label\_orig.
+\item Test set: 60,000 rows — 58,518 attack (97.5\%) and only 1,482 benign (2.5\%). Keep that number in mind; it is why accuracy is meaningless here.
+\end{itemize}
+
+\subsection{CIC IoT-DIAD 2024}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item Also from CIC, UNB: \url{https://cicresearch.ca/IOTDataset/CIC-IoT-IDAD-Dataset-2024/browse.php}
+\item Same 105 devices and the same attacks and traffic as CICIoT2023, but with a device ID and an anomaly label, and 83 flow features. This overlap matters: DIAD is not a fully independent client from CICIoT2023, and the paper discloses that instead of hiding it.
+\item Flow data is effectively complete: 127 of 132 files. The 5 missing ones are broken TCP\_Flood files on the server (base + parts 1/2/3/10) — the server copies themselves are broken, so they were never re-downloaded. Packet data is optional; Flow is the main data.
+\item Frozen processed split: train 210,000 / validation 30,000 / test 60,000, 76 native features, Parquet, seed 42. Raw data is about 16.7 GB and is NOT in the repo (README + download script instead).
+\item Two quirks, both important:
+\begin{itemize}[itemsep=2pt]
+\item The \texttt{Label} column is literally the string \texttt{NeedManualLabel} in every row. It carries no labels at all. The real labels come from the file names. This was fixed in PR \#5.
+\item The training data is extremely imbalanced: dos\_ddos is 95.7\%, benign is only 1.4\%. That is why we use class weights and judge by macro-F1, never accuracy.
+\end{itemize}
+\item Test set: 59,834 rows — 58,982 attack (98.6\%) and 852 benign (1.4\%). The test size is not exactly 60,000 because preparation removed 1,220 exact duplicate rows first.
+\end{itemize}
+
+\subsection{DataSense / CIC-IIoT-2025}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item Also from CIC, UNB: \url{https://cicresearch.ca/IOTDataset/Datasense/browse.php}
+\item IIoT data: 40 devices, 15+ sensor types, 50 attacks, 84 features, Modbus / MQTT / CoAP / OPC UA protocols. This is the genuinely distinct dataset of the three — the other two share devices and traffic, DataSense does not.
+\item Download: 20 archives (10 attack + 10 benign), all 20 SHA-256 verified, about 295 MB. Complete.
+\item The big quirk: DataSense records are \textbf{1-second window aggregates}, not single flows. Each row summarises all traffic in one second. CICIoT2023 and DIAD rows describe single flows. A window aggregate is not the same measurement as a per-flow value, and that difference turns out to be the whole story of the results (Section 5).
+\item Its windows OVERLAP (the same traffic appears at 1–10 second windows), so the split must use ONE window only. We used the 1-second window: 227,191 rows. The 8-second window looked suspect (attack 20,820 rows, breaking the trend from 7 seconds' 12,050) and was not trusted.
+\item Frozen processed split (1-second window): train 159,033 / validation 22,719 / test 45,439, Parquet, seed 42.
+\item Test set: 29,485 rows — 16,113 attack (54.6\%) and 13,372 benign (45.4\%). Preparation removed 80,072 exact duplicate rows (35.2\%) before splitting. DataSense is the only test set where the classes are roughly balanced, so it is the only one where macro-F1 behaves normally.
+\end{itemize}
+
+\subsection{How the splits were made}
+All three datasets use the same arrangement, agreed on 2 December: per dataset a \texttt{raw/} folder (as downloaded) plus processed train/validation/test, stratified 70/10/20, seeds 42/123/2026, scaler fit on train only, large files via Git LFS, processed splits in Parquet (not CSV). One early bug dropped 78,894 rows by mistake; after the fix, 0 rows are dropped. That is worth knowing, because it means the splits in the repo now are the corrected ones.
+
+\section{Every decision, and why}
+\bangla{Ei section-e shob decision-er kotha ache — konta keno nilam, ar onno option gulo keno nilam na. Decision na bujhle paper-er logic-o bujha jabe na.}
+
+\subsection{Decision B: semantic mapping + full disclosure}
+The first real problem was this: the three datasets share \textbf{zero} features by name. CICIoT2023 uses short names (\texttt{flow\_duration}), DIAD uses CICFlowMeter long names (\texttt{Flow Duration}), DataSense uses \texttt{network\_*/log\_data-*} aggregates. After aliasing to canonical names, CICIoT2023 maps 28, DIAD maps 68, and DataSense maps \textbf{0}. The 3-way shared-feature intersection was empty. The framework's compatibility gate honestly refused the trio run. That refusal was correct behaviour, not a bug.
+
+I worked out a mapping for DataSense by hand (documented in \path{HARMONISATION_DECISION_2026-12-03.md} and \texttt{MAPPING.md}): 14 of 28 canonical features map directly — 4 strong (packet-length statistics), 8 defensible (flag counts, time-delta statistics), 2 weak (window packet counts standing in for flow packet counts). Four more could be derived from other columns, but the alias table is 1:1 only, so they were recorded and not implemented. Nothing was zero-filled to force the trio.
+
+There were three ways forward:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item \textbf{A. Two-dataset pilot now, trio later.} Run CICIoT2023 + DIAD on their 5 shared features (ack\_count, fin\_count, flow\_duration, rst\_count, syn\_count; urg\_count is 0 in all 210,000 DIAD train rows, so it carries no signal and is dropped). Honest, but thin — 5 features, mostly flag counts, is not a paper on its own.
+\item \textbf{B. Semantic mapping + full disclosure.} Use the mapping, run the trio, AND run the 2-dataset control next to it. If the trio and the control agree, the mapping did no visible harm; if they disagree, say so. Write the window-vs-flow difference in the methods section, not a footnote.
+\item \textbf{C. Redefine the unit for everyone.} Re-aggregate CICIoT2023 and DIAD into 1-second windows with the same statistics DataSense uses, so all three genuinely measure the same thing. Cleanest answer, but it means rebuilding two processed splits — real work, not a config change.
+\end{itemize}
+He delegated the choice to me (``jeta best ota tmi naw'' — take whichever is best), and I took B. Why: A alone is not a paper, and C costs the most time and redefines the task from flow to window for an uncertain payoff. B gives the trio result with a real harmonisation contribution, and the 2-dataset control is the honest check. He confirmed B again the same evening.
+
+The honest result of the mapping is thinner than the ``18 of 28'' headline suggests. CICIoT2023 has no packet-length or flow-IAT columns at all, so DataSense's strong mappings have nothing to intersect with. And flow\_duration drops out of the trio because DataSense has no timestamps in the frozen splits. So the trio trains on \textbf{4 features only} — ack\_count, fin\_count, rst\_count, syn\_count, all TCP flag counts — where the control has 5. That is the honest result, not a bug, and it was not widened by inventing features.
+
+\subsection{Why Kaggle T4, not the sandbox CPU}
+I measured the sandbox CPU first (torch 2.8.0+cpu, about 12,500 examples/second): a single-seed pilot would take about 2.7 hours, the full 3-seed pilot about 8 hours, and everything together about 30 hours. On Kaggle's free T4 the same work was estimated about 4x faster. He decided on 3 December that heavy training moves to Kaggle T4, and the sandbox keeps only the light work: mapping, audit, figures, tables, the paper, this PDF, and GitHub pushes. He approved 3–4 days of background runtime. The actual Kaggle times turned out to be: pilot 1-seed 53.2 minutes, trio 1-seed 67.5 minutes, pilot 3-seed 2h 56m, trio 3-seed 3h 24m. The sandbox estimate would have been roughly 4x longer.
+
+One rule that mattered all through: Kaggle work stays on \textbf{one single tab} in his own device browser (Muntahirul profile, FL-IDS account Chatgptgo20268 — verified NOT the GovReport account montaherulislam). He opens Kaggle, Muse runs the notebooks there, he does not run them himself. A duplicate tab was opened once by mistake on 2 December and closed after he corrected it twice.
+
+\subsection{Why 3 seeds, why macro-F1, why class weights}
+Three seeds (42, 123, 2026) because a single seed is one draw. The single-seed comparison already warned that no difference smaller than about 0.03 should be treated as real. The 3-seed runs give mean $\pm$ std, so we can tell what reproduces and what was luck. And it turned out to matter: the cross-dataset collapses reproduced exactly across all three seeds, while some local-client numbers turned out to be seed-dependent (Section 5).
+
+Macro-F1, never accuracy, because the test sets are 97–99\% attack on CICIoT2023 and DIAD. On the DIAD test set, a model that predicts ``attack'' for every single example scores accuracy 0.9858 while detecting nothing. It is a constant predictor, not a detector. So accuracy is meaningless here and is not reported anywhere. Macro-F1 averages the two classes' F1 scores, so the tiny benign class still counts. But even macro-F1 is not enough on its own — Section 5 shows how it can still reward a near-constant predictor. That is why every table in this document carries FPR and per-class F1 next to macro-F1.
+
+Class weighting is on in the config, because the training data is so imbalanced (DIAD train is 95.7\% dos\_ddos). One thing I could not verify: whether the weights are computed per-client or globally. The paper flags that as a limitation.
+
+\subsection{The convergence-bug patch}
+The first pilot train ran all 20 fedavg rounds in 22 minutes (best validation macro-F1 0.6793, round 12) and then crashed in \texttt{src/flids/federated.py} line 215: \texttt{ValueError: max() iterable argument is empty}. The convergence loop started at \texttt{end = patience}, so its first iteration called \texttt{max(scores[:0])} — the maximum of an empty list. No test metrics were saved, no results zip. The fix is one line: start the loop at \texttt{patience + 1}. No training logic changed. I verified it the honest way: the old code crashes on the real 20-round score list, the new code passes (rounds\_to\_convergence = 13), a regression test was added, and the full suite passed (29 tests). The fix is PR \#14 in the repo; the Kaggle runs used the same one-line patch applied in the session while the PR stayed unmerged.
+
+\subsection{The keep-alive fix (after two sessions died)}
+Kaggle has an inactivity timer. I learned the hard way that a running train cell does \textbf{not} count as activity, and neither does passive browser monitoring. Only real user edits count. That killed two sessions:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item The first pilot 3-seed attempt: the session ended mid-training, \texttt{/kaggle/working} was empty, no outputs survived — only the notebook draft. The browser had also been unreachable for about 37 minutes that evening, and a resume waited 2 hours in the queue and never started.
+\item The first trio 3-seed attempt: killed after 49 minutes of training, same way, nothing survived.
+\end{itemize}
+The fix, used for both re-runs: a real notebook edit every $\sim$25 minutes, plus clicking ``Continue editing'' the moment any inactivity dialog appears. It worked — both re-runs finished cleanly, with keep-alive edits at 3:31, 3:57, 4:17, 4:38, 4:58, 5:22, 5:44, 6:09 and 6:30 AM on the trio re-run, and no dialog ever appeared.
+
+\subsection{GITHUB\_TOKEN and the Kaggle Guardian}
+Losing two runs to dead sessions was the reason for the Kaggle Guardian, his chosen invention (he picked it from three ideas I offered). It is a small stdlib-only script, \texttt{guardian.py}: it runs seeds one at a time, and after each seed it zips the results and uploads them to GitHub on branch \texttt{results/guardian/<run-name>} — zip commit first, status commit second, so an orphan zip is recovered as done on resume. Heartbeat every 5 minutes, resume skips done seeds, a failed seed is recorded and the run continues. I proved the kill/resume behaviour with a dummy runner on real GitHub: a SIGTERM mid-seed-2 left seed 11 safe on the branch, and the resume skipped seed 11 and finished the rest. The code is on branch \texttt{kaggle-guardian}. What it does NOT do: restart a dead Kaggle session by itself — someone still has to press Run again.
+
+To use it, the Guardian needs a GitHub token inside Kaggle. He gave me a fine-grained token, and I added it as a Kaggle Secret named \texttt{GITHUB\_TOKEN} in the trio notebook on 4 December at 3:27 AM (typed only into the secret field, value masked, attached to the session, no restart needed). The Guardian was not used for the trio re-run itself — that run was already going with the keep-alive fix — but it is ready for future runs. The token value is not written anywhere in this document, in the sandbox, or in memory. Only the fact that the secret exists, and where, is recorded.
+
+\section{Every run, with numbers}
+\bangla{Ei section-e shob run-er kotha ache — prottek run koto khon lagse, run ID ki, ar result ki aslo. Shob number asol file theke neya, hate banano na.}
+
+The setup was the same for every run: single MLP [128, 64], dropout 0.2, learning rate 0.001, batch 128, 20 federated rounds, 2 local epochs, centralized 40 epochs, FedProx $\mu = 0.01$, Dirichlet $\alpha = 0.5$, class weighting on. Source from GitHub (PR branches), datasets from the repo's frozen splits via Git LFS. Every run below had \texttt{failed\_experiments.csv} EMPTY — no experiment failed in any run.
+
+\subsection{Pilot, 1 seed (2 datasets, 5 features)}
+First attempt, 3 December: blocked at pre-flight (no tab open, nobody signed in), then git LFS was missing in the session so the splits were still 134-byte pointers — stopped before training. Fixed in-session (install git-lfs, pull, verify sizes). Then the train ran 22 minutes, all 20 fedavg rounds, and crashed on the convergence bug (Section 3). Patched in-session, re-ran.
+
+The patched re-run \textbf{completed in 53.2 minutes} (Run ID \path{20261203T215516Z-32f369f4}). Test macro-F1, seed 42: centralized 0.8439 / 0.5796; fedavg\_iid 0.8476 / 0.5729; fedavg\_non\_iid 0.8422 / 0.5590; fedprox\_non\_iid 0.8414 / 0.5538; local 0.8416 / 0.5805 and 0.8401 / 0.5724; fedavg\_dataset\_based 0.4853 / 0.5202; cross-dataset 0.4964 / 0.4937. (Order here and everywhere: CICIoT2023 / DIAD, and later CICIoT2023 / DataSense / DIAD.) Outputs staged in \texttt{flids-audit/pilot-results/}. The Drive ``hi'' upload never worked, but the files arrived via browser downloads, so no user action was needed. Notebook saved as Kaggle Version \#1.
+
+\subsection{Trio, 1 seed (3 datasets, 4 features)}
+\textbf{Completed in 67.5 minutes} (Run ID \path{20261203T233432Z-c4595bfb}). A smoke test hung about 9 minutes in PIL figure saving and was interrupted — the audit is the real prerequisite, so we proceeded. Test macro-F1, seed 42: centralized 0.8604 / 0.7338 / 0.6073; fedavg\_iid 0.8638 / 0.6715 / 0.6006; fedavg\_non\_iid 0.8540 / 0.6728 / 0.4964; fedprox\_non\_iid 0.8544 / 0.5816 / 0.4998; fedavg\_dataset\_based 0.1986 / 0.2977 / 0.5118; local clients ranged 0.6220--0.8555 / 0.3534--0.6234 / 0.4151--0.5850; cross: DataSense$\rightarrow$CICIoT 0.0154, DataSense$\rightarrow$DIAD 0.1100, CICIoT$\rightarrow$DataSense 0.3534, CICIoT$\rightarrow$DIAD 0.4964, DIAD$\rightarrow$CICIoT 0.4937, DIAD$\rightarrow$DataSense 0.3458. Outputs staged in \texttt{flids-audit/trio-results/}.
+
+\subsection{Run 1: pilot, 3 seeds}
+First attempt: train started 3 December 6:19 PM, last seen running 6:50 PM. Then the browser went down for about 37 minutes, a resume waited 2 hours in the queue and never started, and by 10:19 PM the session was dead mid-training — \texttt{/kaggle/working} empty, no outputs. Only the notebook draft survived.
+
+Re-run, from scratch, same tab: train started 10:43 PM (audit Run ID \path{20261204T054155Z-8fe00477}), \textbf{finished in 2h 56m 29s} (Run ID \path{20261204T054309Z-27236ead}, about 1:39 AM on 4 December). Outputs verified on disk: results.zip 20,614,389 B, 297 entries; notebook 258,448 B; patch diff 588 B. Pilot notebook saved as Kaggle Version \#2 (Quick Save, 02:07 AM, Successful).
+
+Table \ref{tab:pilot3} is the full result, mean $\pm$ std across seeds 42, 123, 2026. Every number was recomputed from the per-example confusion files and matched the framework's own summary (verification PASS, max difference about $10^{-16}$).
+
+\begin{table}[htbp]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Pilot, 3 seeds (run 20261204T054309Z-27236ead). Mean $\pm$ std across 3 seeds.}
+\label{tab:pilot3}
+\resizebox{\textwidth}{!}{\begin{tabular}{llrrrr}
+\toprule
+Experiment & Dataset & Macro-F1 & F1 benign & FPR \\
+\midrule
+Centralized & CICIoT2023 & 0.8416 $\pm$ 0.0026 & 0.6944 $\pm$ 0.0050 & 0.0094 $\pm$ 0.0018 \\
+FedAvg IID & CICIoT2023 & 0.8451 $\pm$ 0.0021 & 0.7009 $\pm$ 0.0041 & 0.0153 $\pm$ 0.0019 \\
+FedAvg non-IID & CICIoT2023 & 0.8429 $\pm$ 0.0008 & 0.6969 $\pm$ 0.0015 & 0.0126 $\pm$ 0.0021 \\
+FedProx non-IID & CICIoT2023 & 0.8434 $\pm$ 0.0022 & 0.6976 $\pm$ 0.0041 & 0.0189 $\pm$ 0.0027 \\
+FedAvg dataset-based & CICIoT2023 & 0.5041 $\pm$ 0.0163 & 0.0656 $\pm$ 0.0348 & 0.8423 $\pm$ 0.0913 \\
+Local client 0 & CICIoT2023 & 0.8438 $\pm$ 0.0063 & 0.6985 $\pm$ 0.0119 & 0.0146 $\pm$ 0.0092 \\
+Local client 1 & CICIoT2023 & 0.8490 $\pm$ 0.0137 & 0.7077 $\pm$ 0.0250 & 0.0886 $\pm$ 0.1233 \\
+Cross DIAD$\rightarrow$CICIoT & CICIoT2023 & 0.4937 $\pm$ 0.0001 & 0.0000 & 1.0000 \\
+Centralized & DIAD 2024 & 0.5781 $\pm$ 0.0028 & 0.2068 $\pm$ 0.0037 & 0.1279 $\pm$ 0.0113 \\
+FedAvg IID & DIAD 2024 & 0.5720 $\pm$ 0.0013 & 0.1969 $\pm$ 0.0012 & 0.1440 $\pm$ 0.0149 \\
+FedAvg non-IID & DIAD 2024 & 0.5693 $\pm$ 0.0091 & 0.1931 $\pm$ 0.0137 & 0.1444 $\pm$ 0.0132 \\
+FedProx non-IID & DIAD 2024 & 0.5636 $\pm$ 0.0086 & 0.1845 $\pm$ 0.0121 & 0.1518 $\pm$ 0.0014 \\
+FedAvg dataset-based & DIAD 2024 & 0.5240 $\pm$ 0.0034 & 0.0640 $\pm$ 0.0058 & 0.9253 $\pm$ 0.0044 \\
+Local client 0 & DIAD 2024 & 0.5750 $\pm$ 0.0097 & 0.2015 $\pm$ 0.0131 & 0.1467 $\pm$ 0.0471 \\
+Local client 1 & DIAD 2024 & 0.5568 $\pm$ 0.0289 & 0.1506 $\pm$ 0.0834 & 0.4253 $\pm$ 0.4719 \\
+Cross CICIoT$\rightarrow$DIAD & DIAD 2024 & 0.4964 $\pm$ 0.0000 & 0.0000 & 1.0000 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+The single-seed story holds. Centralized barely moved (0.8439 $\rightarrow$ 0.8416, 0.5796 $\rightarrow$ 0.5781). Dataset-based is slightly better than its single-seed number (0.4853 $\rightarrow$ 0.5041) but still weak. Both cross directions are still collapsed, with recall 1.0 and FPR 1.0 in all three seeds.
+
+\subsection{Run 2: trio, 3 seeds}
+First attempt: setup done (LFS all three datasets verified, pytest 28 passed, audit Run ID \path{20261204T090329Z-c0b69e2f}), train started 2:04 AM, killed at about 2:53 AM by Kaggle's inactivity timer after 49 minutes — \texttt{/kaggle/working} empty, nothing survived, no seed had visibly finished.
+
+Re-run, from scratch, fresh session, with the keep-alive fix (Section 3): train started 3:06 AM (audit Run ID \path{20261204T100457Z-cc638a1e}), \textbf{finished in 3h 24m 38s} (Run ID \path{20261204T100615Z-07f65afa}, about 6:30 AM on 4 December). First progress lines appeared at 2h 18m in (fedavg round 1/20 val macro-F1 0.8071, round 2/20 0.8180). Outputs verified on disk: results.zip 23,815,892 B, notebook 265,861 B, patch diff 588 B. Trio notebook saved as Kaggle Version \#2 (Quick Save, Successful). GPU quota at the end: 12.22 of 30 hours used.
+
+Table \ref{tab:trio3} is the full result. Table \ref{tab:delta} is the pilot-to-trio delta — the honest comparison, because the trio has one more dataset and one fewer feature than the control.
+
+\begin{table}[htbp]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Trio, 3 seeds (run 20261204T100615Z-07f65afa). Mean $\pm$ std across 3 seeds.}
+\label{tab:trio3}
+\resizebox{\textwidth}{!}{\begin{tabular}{llrrrr}
+\toprule
+Experiment & Dataset & Macro-F1 & F1 benign & FPR \\
+\midrule
+Centralized & CICIoT2023 & 0.8593 $\pm$ 0.0014 & 0.7279 $\pm$ 0.0027 & 0.0288 $\pm$ 0.0032 \\
+FedAvg IID & CICIoT2023 & 0.8624 $\pm$ 0.0016 & 0.7337 $\pm$ 0.0030 & 0.0443 $\pm$ 0.0017 \\
+FedAvg non-IID & CICIoT2023 & 0.8592 $\pm$ 0.0057 & 0.7258 $\pm$ 0.0114 & 0.2368 $\pm$ 0.0528 \\
+FedProx non-IID & CICIoT2023 & 0.8570 $\pm$ 0.0036 & 0.7217 $\pm$ 0.0073 & 0.2182 $\pm$ 0.0385 \\
+FedAvg dataset-based & CICIoT2023 & 0.2318 $\pm$ 0.0289 & 0.0162 $\pm$ 0.0096 & 0.7636 $\pm$ 0.1381 \\
+Local client 0 & CICIoT2023 & 0.7804 $\pm$ 0.1374 & 0.5868 $\pm$ 0.2447 & 0.0697 $\pm$ 0.0953 \\
+Local client 1 & CICIoT2023 & 0.8467 $\pm$ 0.0123 & 0.7038 $\pm$ 0.0234 & 0.0358 $\pm$ 0.0129 \\
+Local client 2 & CICIoT2023 & 0.8024 $\pm$ 0.0310 & 0.6128 $\pm$ 0.0617 & 0.4816 $\pm$ 0.1139 \\
+Cross DataSense$\rightarrow$CICIoT & CICIoT2023 & 0.0185 $\pm$ 0.0053 & 0.0034 $\pm$ 0.0019 & 0.9312 $\pm$ 0.0383 \\
+Cross DIAD$\rightarrow$CICIoT & CICIoT2023 & 0.4937 $\pm$ 0.0000 & 0.0000 & 1.0000 \\
+Centralized & DIAD 2024 & 0.6028 $\pm$ 0.0040 & 0.2164 $\pm$ 0.0076 & 0.7926 $\pm$ 0.0069 \\
+FedAvg IID & DIAD 2024 & 0.6019 $\pm$ 0.0012 & 0.2147 $\pm$ 0.0022 & 0.7950 $\pm$ 0.0049 \\
+FedAvg non-IID & DIAD 2024 & 0.5062 $\pm$ 0.0170 & 0.0198 $\pm$ 0.0344 & 0.9887 $\pm$ 0.0197 \\
+FedProx non-IID & DIAD 2024 & 0.4974 $\pm$ 0.0021 & 0.0023 $\pm$ 0.0040 & 0.9988 $\pm$ 0.0020 \\
+FedAvg dataset-based & DIAD 2024 & 0.5081 $\pm$ 0.0040 & 0.0311 $\pm$ 0.0086 & 0.9664 $\pm$ 0.0106 \\
+Local client 0 & DIAD 2024 & 0.5035 $\pm$ 0.0921 & 0.0936 $\pm$ 0.1077 & 0.5837 $\pm$ 0.5189 \\
+Local client 1 & DIAD 2024 & 0.4992 $\pm$ 0.0764 & 0.1183 $\pm$ 0.0570 & 0.3013 $\pm$ 0.4258 \\
+Local client 2 & DIAD 2024 & 0.4964 $\pm$ 0.0000 & 0.0000 & 1.0000 \\
+Cross CICIoT$\rightarrow$DIAD & DIAD 2024 & 0.4964 $\pm$ 0.0000 & 0.0000 & 1.0000 \\
+Cross DataSense$\rightarrow$DIAD & DIAD 2024 & 0.1658 $\pm$ 0.1842 & 0.0347 $\pm$ 0.0110 & 0.0947 $\pm$ 0.0883 \\
+Centralized & DataSense 2025 & 0.7215 $\pm$ 0.0325 & 0.7698 $\pm$ 0.0174 & 0.0068 $\pm$ 0.0070 \\
+FedAvg IID & DataSense 2025 & 0.6718 $\pm$ 0.0014 & 0.7432 $\pm$ 0.0007 & 0.0025 $\pm$ 0.0001 \\
+FedAvg non-IID & DataSense 2025 & 0.6690 $\pm$ 0.0052 & 0.7417 $\pm$ 0.0026 & 0.0027 $\pm$ 0.0002 \\
+FedProx non-IID & DataSense 2025 & 0.5883 $\pm$ 0.0061 & 0.7057 $\pm$ 0.0025 & 0.0002 $\pm$ 0.0001 \\
+FedAvg dataset-based & DataSense 2025 & 0.4173 $\pm$ 0.1400 & 0.4454 $\pm$ 0.3866 & 0.3367 $\pm$ 0.5744 \\
+Local client 0 & DataSense 2025 & 0.6072 $\pm$ 0.1950 & 0.7168 $\pm$ 0.0663 & 0.0482 $\pm$ 0.0815 \\
+Local client 1 & DataSense 2025 & 0.6090 $\pm$ 0.0504 & 0.7152 $\pm$ 0.0211 & 0.0006 $\pm$ 0.0004 \\
+Local client 2 & DataSense 2025 & 0.4208 $\pm$ 0.1167 & 0.2310 $\pm$ 0.4000 & 0.6667 $\pm$ 0.5774 \\
+Cross CICIoT$\rightarrow$DataSense & DataSense 2025 & 0.3534 $\pm$ 0.0000 & 0.0000 & 1.0000 \\
+Cross DIAD$\rightarrow$DataSense & DataSense 2025 & 0.3481 $\pm$ 0.0039 & 0.0000 & 1.0000 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Pilot $\rightarrow$ trio delta (trio $-$ pilot, macro-F1 mean across 3 seeds). A negative delta means the trio scored lower. Local-client rows are not comparable across runs (different partitions — see text).}
+\label{tab:delta}
+\resizebox{\textwidth}{!}{\begin{tabular}{llrrr}
+\toprule
+Experiment & Dataset & $\Delta$ macro-F1 & $\Delta$ FPR & $\Delta$ F1 benign \\
+\midrule
+Centralized & CICIoT2023 & +0.0177 & +0.0193 & +0.0335 \\
+FedAvg IID & CICIoT2023 & +0.0173 & +0.0290 & +0.0328 \\
+FedAvg non-IID & CICIoT2023 & +0.0163 & +0.2242 & +0.0289 \\
+FedProx non-IID & CICIoT2023 & +0.0137 & +0.1993 & +0.0241 \\
+FedAvg dataset-based & CICIoT2023 & $-$0.2723 & $-$0.0787 & $-$0.0494 \\
+Local client 0 & CICIoT2023 & $-$0.0634 & +0.0551 & $-$0.1117 \\
+Local client 1 & CICIoT2023 & $-$0.0023 & $-$0.0529 & $-$0.0039 \\
+Cross DIAD$\rightarrow$CICIoT & CICIoT2023 & +0.0001 & +0.0000 & +0.0000 \\
+Centralized & DIAD 2024 & +0.0247 & +0.6647 & +0.0096 \\
+FedAvg IID & DIAD 2024 & +0.0300 & +0.6510 & +0.0178 \\
+FedAvg non-IID & DIAD 2024 & $-$0.0630 & +0.8443 & $-$0.1732 \\
+FedProx non-IID & DIAD 2024 & $-$0.0662 & +0.8470 & $-$0.1822 \\
+FedAvg dataset-based & DIAD 2024 & $-$0.0160 & +0.0411 & $-$0.0328 \\
+Local client 0 & DIAD 2024 & $-$0.0715 & +0.4370 & $-$0.1079 \\
+Local client 1 & DIAD 2024 & $-$0.0576 & $-$0.1240 & $-$0.0323 \\
+Cross CICIoT$\rightarrow$DIAD & DIAD 2024 & +0.0000 & +0.0000 & +0.0000 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Two notes on the tables. First, the local-client rows are not comparable across runs: the pilot had 2 Dirichlet clients, the trio has 3, so \texttt{local\_client\_0} in the pilot trained on 358,554 rows that were 98.0\% attack, while in the trio it trained on 48,923 rows that were 89.6\% benign. The local deltas describe the partition change, not the mapping. Second, the cross values shared with Run 1 reproduce exactly (0.4964 and 0.4937, delta 0.0000) — that is not agreement between models, it is the fingerprint of collapse, explained in Section 5.
+
+\section{What the results mean, in plain words}
+\bangla{Ei section-ta shob cheye important. Number gulo dekhe ki bujha jay, ar ki bujha jay na — sheta ekhane simple bhashay bola ache. Bishesh kore collapse ar macro-F1 trap ta valo kore bujha dorkar.}
+
+\subsection{Pooled training works fine}
+Centralized, FedAvg-IID, FedAvg-non-IID and FedProx all hold up when DataSense is added. On CICIoT2023 they improve by +0.014 to +0.018 macro-F1, on DIAD by +0.025 to +0.030. Two cautions before calling that a win. First, the trio's pooled training set also grew by roughly a quarter (DataSense added 102,856 training rows to a pool of about 419,000), so the gain cannot be attributed to the feature change alone. Second, the DIAD ``improvements'' are not what they look like — see the macro-F1 trap below. The honest reading is: for pooled training, adding DataSense did no visible harm.
+
+\subsection{Cross-dataset transfer fails everywhere}
+There is no cross-dataset transfer to report, in either run. The pilot's two cross directions were already collapsed (0.4964 / 0.4937). The trio adds four more directions and none of them works: CICIoT$\rightarrow$DataSense 0.3534 and DIAD$\rightarrow$DataSense 0.3481 (all-attack or near-all-attack), DataSense$\rightarrow$CICIoT 0.0185 and DataSense$\rightarrow$DIAD 0.1658 (mostly-benign). The failure is bidirectional and systematic, not a one-direction fluke. The 3-seed runs confirm it is stable: the cross values reproduce exactly across all three seeds.
+
+\subsection{Dataset-as-client is the weak design — and the trio makes it worse}
+This is the paper's central result, and it is bad news for the design as built. FedAvg dataset-based on CICIoT2023 fell 0.5041 $\rightarrow$ 0.2318 ($-$0.2723) from pilot to trio. Its attack recall fell 0.9106 $\rightarrow$ 0.2949: in the trio, the shared model predicts benign for most CICIoT test examples, while on the same run it predicts attack for almost everything on DataSense and DIAD. One global model cannot fit three clients whose features are on different scales — it is mostly-benign on one client and nearly-all-attack on the other two. On DIAD the same experiment barely moved (0.5240 $\rightarrow$ 0.5081), but only because it was already a near-all-attack model in the pilot too (FPR 0.9253 $\rightarrow$ 0.9664). On DataSense it is 0.4173 with a huge seed spread ($\pm$0.1400) — unstable. The actual dataset-as-client experiment is the weakest result in both runs, and much weaker in the trio. The story of this project is the dataset shift, not federation: pooled methods hold up, the dataset-as-client design does not.
+
+\subsection{The collapse is real — and here is why it happens}
+When I first saw the same macro-F1 values repeating (0.4964 three times, 0.3534 twice), my first thought was a metrics bug. It is not. I recounted every per-example confusion file independently and recomputed macro-F1 from the 2$\times$2 table. The recomputation matches the reported summary to 4 decimal places in all 46 single-seed confusion files, and the 3-seed verification also passed for both runs. The counted evidence, seed 42:
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item Cross CICIoT$\rightarrow$DIAD: 59,834 of 59,834 test examples predicted attack. Zero predicted benign. F1 benign = 0.0000, macro-F1 = 0.4964.
+\item Cross CICIoT$\rightarrow$DataSense: 29,485 of 29,485 predicted attack. Macro-F1 = 0.3534.
+\item Trio fedavg\_non\_iid on DIAD, and local\_client\_2 on DIAD and DataSense: the same, every example predicted attack.
+\item Fedprox\_non\_iid on DIAD: 59,813 of 59,834 predicted attack — effectively the same.
+\end{itemize}
+
+Why the values repeat exactly: for an all-attack predictor, macro-F1 is fully determined by the test label distribution — F1 benign = 0, and F1 attack = $2 \cdot N_{attack} / (2 \cdot N_{attack} + N_{benign})$. On the DIAD test set (58,982 attack / 852 benign) that is exactly 0.4964; on DataSense (16,113 / 13,372) exactly 0.3534; on CICIoT (58,518 / 1,482) exactly 0.4937. Any all-attack predictor, on any run, on that test set, gets exactly that number. The repeats are a fingerprint of collapse, not of agreement between models.
+
+The mirror image is DataSense$\rightarrow$CICIoT, 0.0154 — the worst number in either run. Counted from the seed-42 confusion file (n = 60,000): the DataSense-trained model predicts benign for 57,819 of 60,000 CICIoT test examples (96.4\%). It catches 817 of 58,518 attacks (recall 0.0140) while flagging 1,364 of 1,482 benign examples as attacks (FPR 0.9204). Per-class F1: attack 0.0269, benign 0.0040. Accuracy 0.0156 — worse than useless, because the test set is 97.5\% attack and the model predicts the minority class.
+
+The mechanism, verified against the mapping documentation, not guessed: the four shared features are the same \textit{names} but different \textit{measurements}. DataSense \texttt{network\_tcp-flags-syn\_count} counts SYN packets in a whole 1-second window across many flows (mean 1,041 per window), while \texttt{syn\_count} counts SYNs in a single flow (mean 7.1 in DIAD, 0.3 in CICIoT2023). DataSense flag-count means are roughly 800–1,400, against roughly 0–7 for the flow datasets — a 100–1000$\times$ scale gap. The framework fits each client's scaler on its own training split only, and cross-dataset test rows are transformed with the \textit{source}-fitted transformer. So a flow-trained model sees DataSense rows as enormous standardized values and predicts attack for everything, while a window-trained model sees flow rows as near-zero standardized values and predicts benign for almost everything. The bidirectional asymmetry (flow$\rightarrow$window = all-attack; window$\rightarrow$flow = nearly-all-benign) is exactly what this mechanism predicts, and it is what the counted predictions show. This is the ``catch'' Decision B said must be disclosed: the mapping aligns names, not measurements.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_test_bars_pilot_vs_trio.png}
+\caption{Test macro-F1, mean $\pm$ std across 3 seeds, pilot vs trio. Cross directions sit at the collapse values (0.4964 / 0.4937 / 0.3534); dataset-based falls hard in the trio on CICIoT2023.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_collapse_trio.png}
+\caption{Collapse evidence, trio 3-seed: predicted-attack share and FPR per cell. The cross cells and the non-IID DIAD cells are at FPR 1.0 — every test example predicted attack.}
+\end{figure}
+
+\subsection{The macro-F1 trap}
+Centralized on DIAD ``improved'' from 0.5781 to 0.6028 (+0.0247) while its FPR went 0.1279 $\rightarrow$ 0.7926. The trio model predicts attack for 98.7\% of DIAD test examples. The same pattern holds for FedAvg-IID on DIAD (0.5720 $\rightarrow$ 0.6019, FPR 0.1440 $\rightarrow$ 0.7950). Why macro-F1 rewards this: on a test set that is 98.6\% attack, the attack-class F1 dominates the average. Attack recall rose 0.9052 $\rightarrow$ 0.9897, which lifted F1 attack by more than the benign collapse cost F1 benign — so the worse detector scores higher. The single-seed numbers tell the same story (centralized DIAD F1 benign 0.2087 $\rightarrow$ 0.2250 while FPR went 0.1362 $\rightarrow$ 0.7899). A reader who ranks by macro-F1 alone will conclude the near-all-attack model is the better one. That is why every table in this document, and in the paper, reports FPR and per-class F1 next to macro-F1. DataSense (54.6\% attack) is the only test set where macro-F1 behaves normally — and there, interestingly, centralized (0.7215) beats every federated method, and FedProx (0.5883) is the weakest.
+
+\subsection{The validation series flip-flops}
+The per-round validation series for the trio's non-IID experiments flips between two regimes. Fedavg\_non\_iid (trio, seed 42) sits at 0.51–0.54 in 8 rounds (collapsed: recall $\sim$0.998, FPR 0.93–0.96) and at 0.80–0.87 in the other 12 (sane: FPR 0.08–0.15). Fedprox shows the same flip-flop. And fedavg\_dataset\_based (trio) sits collapsed for rounds 1–9, peaks at 0.7260 in round 11 (FPR 0.14), then falls apart and ends collapsed at 0.3686 in round 20 (FPR 0.97). Its test numbers sit in the collapsed regime, not the round-11 regime.
+
+What the data supports: the oscillation appears exactly where the clients disagree violently on class balance, and nowhere else. In the trio's Dirichlet partitions, client\_2 holds 81.7\% of the training data and is 99.2\% attack, while client\_0 is 89.6\% benign. The two regimes are these two pulls — the all-attack pull and the balanced pull — with the averaged global model landing on one side or the other each round. The control cases confirm it: the pilot's Dirichlet clients agree (both $\sim$98\% attack) and its series is stable; the trio's IID clients are identical partitions and its series is stable.
+
+What the data does not support is per-round causation — see Section 6. The 3-seed runs also add a new wrinkle: some local-client numbers are seed-dependent. Local client 1 on DIAD in the pilot has FPR 0.4253 $\pm$ 0.4719 — one or more seeds collapsed while others did not. Local client 0 in the trio is similar (DataSense macro-F1 0.6072 $\pm$ 0.1950, DIAD FPR 0.5837 $\pm$ 0.5189). Those huge standard deviations are themselves a finding: local training on a skewed partition is unstable across seeds.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_val_curves_trio.png}
+\caption{Pooled validation macro-F1 per round, trio. The non-IID and dataset-based curves flip between the collapsed regime ($\sim$0.5) and the sane regime ($\sim$0.85); the IID curve rises steadily.}
+\end{figure}
+
+\subsection{What SARA-SHS changes, and what it does not}
+SARA-SHS (Berguiga et al., \textit{Internet of Things}, vol.~40, Nov.~2026, DOI \url{https://doi.org/10.1016/j.iot.2026.102101}) already used this exact trio in federated learning — weighted F1 98.29–99.19\%, a 1D-CNN, secure adjacent-ring aggregation for the Internet of Medical Things, up to 100 clients. So ``three datasets together in FL'' and ``first FL results on DIAD + DataSense'' are taken. I cite it as the closest prior work, and the novelty is reframed: harmonisation + a single MLP + dataset-as-client design + cross-dataset analysis. One honest note: I have only read its abstract and metadata. The full text is paywalled, and the novelty claim cannot be finalised until the PDF is read (Section 8). Related work I did read: Bilal et al., \textit{Scientific Reports} 2026 (FL on Edge-IIoTset + CICIoT2023 + TII-SSRC-23 — a different trio) and Odeh et al.\ 2026 (CICIoT2023 + DIAD with reinforcement learning, not FL, no DataSense). Shams's discussion draft (\texttt{docs/NEXT\_STEPS.md}, merged as PR \#15) argues the bottleneck is harmonisation, not label heterogeneity, and that window aggregates cannot map to per-flow features without a representation-level change. As far as I could see, the 3-seed data agrees with that framing, and the paper uses it — citing the draft as a discussion draft, not a decision.
+
+\section{What is NOT proven — the honest gaps}
+\bangla{Ei section-e shei jinish gulo ache jegulo amra proman korte pari nai. Paper-e ei gap gulo lukano jabe na — lukale pore reviewer dhore felbe, ar tokhon kharap hobe.}
+
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+\item \textbf{Per-round causation is not established.} No per-round, per-client metrics were staged, so which client's update tipped any given round cannot be determined from these files. The tug-of-war in Section 5 is the explanation consistent with the partition skew and the two regimes. It is not a proven per-round mechanism.
+\item \textbf{The per-round metric is pooled, and pooled metrics hide collapse.} The recorded per-round macro-F1 tracks the pooled test macro-F1 within about 0.002 — for example trio fedavg\_non\_iid round 20 is 0.8428 against pooled test 0.8417. But the pooled test macro-F1 for that experiment is 0.8417 while the mean of its per-dataset macro-F1s is 0.6744 and the worst dataset is 0.4964 (fully collapsed). The pooled number looks excellent while one whole dataset is a constant predictor, because it is dominated by DataSense's 13,372 benign examples against DIAD's 852. The same masking holds for centralized (pooled 0.8561 vs mean 0.7338) and fedavg\_iid (pooled 0.8381 vs mean 0.7120). Per-dataset validation is mandatory. The staged files do not even state the aggregation of the per-round metric, and the partition files record \texttt{validation\_samples: 0} for every client, so which split the per-round numbers come from is undocumented.
+\item \textbf{Which checkpoint was evaluated is not recorded.} The config saves a checkpoint every round with no best-checkpoint selection, and \texttt{stage\_evaluate.json} records only the stage and a timestamp. The test numbers are consistent with the final round-20 model — dataset-based round 20 was collapsed (0.3686) and its test numbers are collapsed, while its best round (11, 0.7260, FPR 0.14) would predict far better test numbers — but this is consistency, not proof. A post-hoc check is possible later: the checkpoints are inside the results zips, and the sandbox can re-evaluate round-20 vs best-round checkpoints. It was not done for this document.
+\item \textbf{SARA-SHS full text unread.} The novelty framing rests on the abstract and metadata. Until the PDF is read through his university email, the claim that the reframed novelty (harmonisation + single MLP + dataset-as-client + cross-dataset analysis) is genuinely distinct from SARA-SHS is not final.
+\item \textbf{One model, four features.} Everything here is a single MLP on 4 shared flag-count features (5 in the pilot). No other architecture was tried, no other harmonisation (Option C, re-aggregation) was tried, and Edge-IIoTset was kept as backup only. The negative finding is about this setup, not about federated learning on these datasets in general.
+\item \textbf{Class weights unverified in detail.} Class weighting is on in the config, but whether the weights are computed per-client or globally was not verified. The paper flags this.
+\item \textbf{Two hand-computed numbers.} The paper says pooled training grew by ``roughly a quarter'' (24.5\%, recomputed from the partition files; the earlier comparison report said $\sim$20\%, which understates it) and gives a per-dataset test mean for FedAvg-non-IID trio of 0.6781. Both were computed by hand from the verified tables and are flagged for re-check in \texttt{paper/PAPER\_NOTES.md}.
+\item \textbf{References [2]–[4] incomplete.} Bilal et al.\ (2026), Odeh et al.\ (2026) and the DIAD protocol audit (IIETA 2026) have minimal entries in the paper — author, journal, year only. Titles and DOIs still need verification. They were not invented.
+\end{enumerate}
+
+\section{How to reproduce everything}
+\bangla{Ei section-e shob kichur thikana ache — code kothay, run kothay, result kothay. Kono ekta jinish khujte hole ekhane dekhlei hobe.}
+
+\subsection{Code and configs}
+Repo: \url{https://github.com/montaherul2/FL-IDS} (public). The framework is \texttt{src/flids/} (built by Mohammad Shamsuddoha Shams): config-driven data loading, audit, FedAvg/FedProx training, reporting — the same code runs on Kaggle, Colab, or locally once the data is downloaded. The two run configs are \texttt{configs/pilot-2dataset.yaml} (PR \#11) and \texttt{configs/pilot-trio.yaml} (PR \#12); the DataSense mapping is in \texttt{src/flids/data.py} (PR \#12) and documented in \texttt{MAPPING.md}. The convergence fix is PR \#14 (\texttt{src/flids/federated.py}, one line). Main is at commit \texttt{24d6eef1} (PR \#15 merged 4 Dec 2026).
+
+\subsection{Pull requests (he merges them himself)}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item PR \#11 — Kaggle-ready pilot: 2-dataset run (branch \texttt{kaggle/pilot-2dataset}, head \texttt{d75b4301}): pilot config, Kaggle notebook (10 cells), \texttt{KAGGLE\_GUIDE.md} run-book.
+\item PR \#12 — Trio semantic mapping, Option B (branch \texttt{kaggle/trio-semantic-mapping}, head \texttt{a40de35b}): mapping in \texttt{src/flids/data.py}, trio config, \texttt{MAPPING.md}.
+\item PR \#13 — Live progress tracker (branch \path{research/progress-tracking}): \path{FL_RESEARCH_PROGRESS.md}, updated at every milestone.
+\item PR \#14 — Fix convergence check crash (branch \path{fix/federated-convergence-empty-slice}, commit \texttt{d93a57f}): one line + regression test, full suite 29 passed.
+\item PR \#15 — Merged 4 Dec 2026 (Shams): \texttt{docs/NEXT\_STEPS.md}, discussion draft for next research decisions. Not a decision, a draft.
+\item PR \#5 — Merged 3 Dec 2026 (he merged it himself): DIAD labels fixed, trio restored, source priority website first $\rightarrow$ GitHub splits fallback.
+\end{itemize}
+
+\subsection{Kaggle notebooks (both saved as Version \#2)}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item Pilot: \url{https://www.kaggle.com/code/chatgptgo20268/fl-ids-pilot-run-kaggle-2-datasets-1-seed} — Version \#2 (Quick Save, 02:07 AM 4 Dec 2026). Run ID 20261204T054309Z-27236ead.
+\item Trio: \url{https://www.kaggle.com/code/chatgptgo20268/fl-ids-trio-run-kaggle-3-datasets-1-seed} — Version \#2 (Quick Save, Successful). Run ID 20261204T100615Z-07f65afa.
+\end{itemize}
+Both run on Kaggle T4 x2 with Internet on, in the Muntahirul profile, account Chatgptgo20268. The run-book is \texttt{KAGGLE\_GUIDE.md} on the PR \#11 branch: pre-flight account check first, clone the PR branch, \texttt{git lfs pull} + size check, pip install, \texttt{setup\_environment.py}, \texttt{pytest -q}, \texttt{--stage audit} then \texttt{--stage all}.
+
+\subsection{Results on GitHub and in the sandbox}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item GitHub branch \texttt{results/3seed-runs}, commit \texttt{cc4e4fa6} (36 files, 46,906,507 B, verified: remote tree 36/36, both zips size-match): \texttt{results/pilot-3seed/} and \texttt{results/trio-3seed/} (results.zip, notebook, patch diff each) + \texttt{results/figures-tables/} (scripts + 23 outputs) + \texttt{results/3seed-runs-README.md}.
+\item Sandbox: \texttt{flids-audit/pilot-results/3seed/} (results.zip 20,614,389 B, 297 entries) and \texttt{flids-audit/trio-results/3seed/} (results.zip 23,815,892 B). Single-seed outputs are in \texttt{flids-audit/pilot-results/} and \texttt{flids-audit/trio-results/}.
+\item Figures and tables: \texttt{flids-audit/figures-tables/} — \texttt{flids\_common.py}, \texttt{build\_tables.py}, \texttt{build\_figures.py}, \texttt{run\_all.py} + \texttt{run\_all.sh}, \texttt{README.md}, and \texttt{outputs/} (23 files). To regenerate everything after any new run, extract the new zip to the expected path and run one command:
+\begin{verbatim}
+cd ~/workspace/flids-audit/figures-tables && ./run_all.sh
+\end{verbatim}
+Both runs' verification passed (recomputed-from-confusion vs framework, tolerance $10^{-4}$).
+\item Single-seed comparison: \texttt{flids-audit/comparison/COMPARISON\_PILOT\_VS\_TRIO.md} + \texttt{delta\_table.csv} + \texttt{verify\_collapse.py}, \texttt{extract\_val\_series.py}, \texttt{build\_delta\_table.py}.
+\item Kaggle Guardian: branch \texttt{kaggle-guardian} (commit \texttt{ab739f9437ad}: \texttt{guardian.py} + README + \texttt{kaggle\_snippet.md} + tests). Kill/resume tested on real GitHub. Needs the \texttt{GITHUB\_TOKEN} Kaggle Secret, which is already added to the trio notebook.
+\item The conference paper: \texttt{flids-audit/paper/FL\_IDS\_paper.tex} (708 lines) + \texttt{FL\_IDS\_paper.pdf} (9 pages) + \texttt{PAPER\_NOTES.md}. Not on Overleaf yet — his choice, pending.
+\item This document: \texttt{flids-audit/explanation/explanation.tex} + \texttt{explanation.pdf}.
+\end{itemize}
+
+\section{What is left for him}
+\bangla{Ei last section-e sudhu shei kaj gulo ache jegulo ami korte parbo na — egulo tomar korte hobe. Baki shob ami kore rakhsi.}
+
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+\item \textbf{Merge PRs \#11, \#12, \#13 and \#14} in the browser, himself. Zero file overlap between \#11 and \#12. PR \#14 was still mergeable on 4 Dec; \#11/\#12/\#13 returned a null mergeable state (GitHub still computing) — recheck before merging. No PR was opened for \texttt{results/3seed-runs}; he opens it if he wants it merged.
+\item \textbf{SARA-SHS full PDF via university email.} The novelty claim cannot be finalised until the full text is read — to check its feature handling and per-dataset numbers, and to complete the ``Berguiga et al.'' author list. This is the single most important remaining check before submission.
+\item \textbf{Author list confirmation.} The paper lists only Montaherul Islam (first) and Mohammad Shamsuddoha Shams (second). Two other team members' names are not recorded anywhere I could read. Do not submit until he confirms the final author list. Shams's affiliation is a placeholder (IIUC) and author emails are missing.
+\item \textbf{References [2]–[4] details.} Bilal et al.\ (2026), Odeh et al.\ (2026) and the DIAD protocol audit (IIETA 2026) need their titles and DOIs verified.
+\item \textbf{Venue choice + submission.} None chosen. The paper is venue-agnostic IEEE conference format; page limit and template tweaks come after the venue choice. He declined a venue search on 3 December and said he will add the venue himself later.
+\item \textbf{Overleaf decision.} The paper lives in the sandbox as \texttt{.tex} + PDF. If he wants it on Overleaf, either Muse makes the project in his browser or he uploads the files himself — his call, asked on 4 December.
+\item \textbf{Optional, not required:} the post-hoc checkpoint check (re-evaluate round-20 vs best-round checkpoints from the results zips), per-round per-client metrics in a follow-up run, and Option C (re-aggregation into 1-second windows) if a reviewer asks for it. None of these block submission of the current paper — but the checkpoint question is the one a reviewer is most likely to ask, so it is worth doing if time allows.
+\end{enumerate}
+
+\section*{Links — everything in one place}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+\item Repo: \url{https://github.com/montaherul2/FL-IDS}
+\item Results branch: \url{https://github.com/montaherul2/FL-IDS/tree/results/3seed-runs}
+\item Pilot notebook: \url{https://www.kaggle.com/code/chatgptgo20268/fl-ids-pilot-run-kaggle-2-datasets-1-seed}
+\item Trio notebook: \url{https://www.kaggle.com/code/chatgptgo20268/fl-ids-trio-run-kaggle-3-datasets-1-seed}
+\item CICIoT2023: \url{https://cicresearch.ca/IOTDataset/CIC_IOT_Dataset2023/browse.php}
+\item CICIoT2023 HF mirror: \url{https://huggingface.co/datasets/singhsachin82736/CIC-IoT-2023-neto-full}
+\item DIAD 2024: \url{https://cicresearch.ca/IOTDataset/CIC-IoT-IDAD-Dataset-2024/browse.php}
+\item DataSense 2025: \url{https://cicresearch.ca/IOTDataset/Datasense/browse.php}
+\item SARA-SHS: \url{https://doi.org/10.1016/j.iot.2026.102101}
+\item Shams's discussion draft: \url{https://github.com/montaherul2/FL-IDS/blob/main/docs/NEXT_STEPS.md}
+\end{itemize}
+
+\end{document}
