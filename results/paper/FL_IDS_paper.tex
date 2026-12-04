@@ -11,6 +11,8 @@
 \usepackage{amssymb}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{placeins}
 \hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
 
 % TODO (author list): two other team members' names are not recorded yet.
@@ -149,7 +151,7 @@ saying out loud: they share attack families and collection tooling,
 so they are not three independent domains. Table~\ref{tab:datasets}
 summarises them.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -225,7 +227,7 @@ byte totals computed from other columns) are recorded but not
 implemented, because the alias table can only map one existing column
 to one canonical name. Nothing was zero-filled to force the trio.
 
-\begin{table*}[t]
+\begin{table*}[htbp]
 \centering
 \caption{DataSense semantic mapping. Strong: same statistic, only the unit differs. Defensible: same idea, meaning shifts a bit. Weak: a window count standing in for a flow count. Derived features are recorded, not implemented.}
 \label{tab:mapping}
@@ -344,7 +346,7 @@ Figure~\ref{fig:bars-pilot} shows the pilot half alone.
 
 \input{tables/table_test_3seed_trio.tex}
 
-\begin{table*}[t]
+\begin{table*}[htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -383,14 +385,14 @@ Cross DataSense 2025$\to$DIAD 2024 & DIAD 2024 & --- & 0.1658 & --- & --- & 0.09
 \end{tabular}
 \end{table*}
 
-\begin{figure*}[t]
+\begin{figure*}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_test_bars_pilot_vs_trio.png}
 \caption{Test macro-F1 by experiment and dataset, pilot vs trio (3 seeds, mean $\pm$ 1 std). \textbf{$\times$} marks a cell with FPR $> 0.95$: the cell predicts attack for nearly every test example. FA = FedAvg, FP = FedProx, DB = dataset-based, LC = local client, C = CICIoT2023, D = DIAD 2024, S = DataSense 2025.}
 \label{fig:bars}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[htbp]
 \centering
 \includegraphics[width=0.9\textwidth]{figures/fig_test_bars_pilot.png}
 \caption{Test macro-F1 by experiment and dataset, pilot only (3 seeds, mean $\pm$ 1 std). \textbf{$\times$} marks a cell with FPR $> 0.95$.}
@@ -456,33 +458,33 @@ $0.1658 \pm 0.1842$. Where the standard deviation is that large, the
 mean is not a property of the method; it is an average over
 different behaviours.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_val_curves_trio.png}
 \caption{Pooled validation macro-F1 by round, trio (3 seeds, mean $\pm$ 1 std). The per-round metric is pooled across datasets, so it hides per-dataset collapse; read it next to the test tables.}
 \label{fig:val-trio}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_val_curves_pilot.png}
 \caption{Pooled validation macro-F1 by round, pilot (3 seeds, mean $\pm$ 1 std). The pilot's series are stable; the trio's are not (Fig.~\ref{fig:val-trio}).}
 \label{fig:val-pilot}
 \end{figure}
 
-\begin{figure*}[t]
+\begin{figure*}[htbp]
 \centering
-\includegraphics[width=0.62\textwidth]{figures/fig_collapse_trio.png}
+\includegraphics[width=0.52\textwidth]{figures/fig_collapse_trio.png}
 \caption{Collapse evidence, trio (3 seeds, mean $\pm$ 1 std). Left: share of test examples predicted as attack. Right: false positive rate. A cell at 1.0 predicts attack for every test example (recall 1.0, FPR 1.0, F1 benign 0).}
 \label{fig:collapse-trio}
 \end{figure*}
 
-\begin{figure}[t]
+\begin{figure*}[htbp]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_collapse_pilot.png}
+\includegraphics[width=0.68\textwidth]{figures/fig_collapse_pilot.png}
 \caption{Collapse evidence, pilot (3 seeds, mean $\pm$ 1 std). A cell at 1.0 predicts attack for every test example.}
 \label{fig:collapse-pilot}
-\end{figure}
+\end{figure*}
 
 \section{Discussion}
 \label{sec:discussion}
@@ -633,6 +635,7 @@ that macro-F1 without the false positive rate will hide the failure.
 The next step is a representation-level fix, not a bigger version of
 the same mapping.
 
+\FloatBarrier
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 

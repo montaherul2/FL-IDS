@@ -93,8 +93,11 @@ tables and are flagged here so they can be re-checked:
   + trio val curves + trio collapse + pilot collapse; pilot val curves
   in the Discussion (stability contrast). (4 Dec: the two pilot-only
   figures were moved out of the appendix into the main text; the
-  appendix was removed. The pilot collapse figure is single-column
-  so it does not float past the references.)
+  appendix was removed. Fig. 5 trio collapse at 0.52 textwidth and
+  Fig. 6 pilot collapse back to figure* at 0.68 textwidth, both
+  [htbp], with a FloatBarrier before the bibliography so no figure
+  floats past the references. Page 8 holds both collapse figures,
+  page 9 the references.)
 - The claim in the Introduction/Discussion follows the NEXT_STEPS
   draft's candidate claim because the data supports it; the paper
   does not present the draft as a decision.
